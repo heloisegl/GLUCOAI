@@ -1,0 +1,71 @@
+{
+  "status": "historical_and_invalidated_for_ood",
+  "source": "Recorded outputs from the prior robustness audit; not rerun by final_validation.py",
+  "historical_fitness_plot": "ai_lab/fitness_history_ood_historical.png",
+  "participant_id": 6,
+  "split": "test",
+  "evaluations_per_execution": 900,
+  "runs": [
+    {
+      "seed": 7,
+      "baseline_prediction_mg_dl": 105.49,
+      "best_candidate_prediction_mg_dl": 85.17,
+      "predicted_difference_mg_dl": -20.32,
+      "final_fitness": 85.17,
+      "formal_violations": 0,
+      "out_of_training_support_candidates": 900
+    },
+    {
+      "seed": 17,
+      "baseline_prediction_mg_dl": 105.49,
+      "best_candidate_prediction_mg_dl": 81.46,
+      "predicted_difference_mg_dl": -24.04,
+      "final_fitness": 81.46,
+      "formal_violations": 0,
+      "out_of_training_support_candidates": 900
+    },
+    {
+      "seed": 42,
+      "baseline_prediction_mg_dl": 105.49,
+      "best_candidate_prediction_mg_dl": 80.56,
+      "predicted_difference_mg_dl": -24.93,
+      "final_fitness": 80.56,
+      "formal_violations": 0,
+      "out_of_training_support_candidates": 900
+    },
+    {
+      "seed": 73,
+      "baseline_prediction_mg_dl": 105.49,
+      "best_candidate_prediction_mg_dl": 85.63,
+      "predicted_difference_mg_dl": -19.86,
+      "final_fitness": 85.63,
+      "formal_violations": 0,
+      "out_of_training_support_candidates": 900
+    },
+    {
+      "seed": 101,
+      "baseline_prediction_mg_dl": 105.49,
+      "best_candidate_prediction_mg_dl": 83.07,
+      "predicted_difference_mg_dl": -22.42,
+      "final_fitness": 83.07,
+      "formal_violations": 0,
+      "out_of_training_support_candidates": 900
+    },
+    {
+      "seed": 42,
+      "repeat_of_seed": 42,
+      "exactly_reproduced": true,
+      "formal_violations": 0,
+      "out_of_training_support_candidates": 900
+    }
+  ],
+  "aggregate": {
+    "best_prediction_range_mg_dl": [80.56, 85.63],
+    "prediction_amplitude_mg_dl": 5.07,
+    "plan_feature_cells_different_from_seed_42": 77,
+    "plan_feature_cells_compared": 102,
+    "generations_reached": 30
+  },
+  "invalidated_reason": "All 900 evaluated candidates in each execution had at least one model feature outside the observed training min/max. These predictions are retained only as historical evidence of extrapolation and must not be presented as a validated recommendation.",
+  "interpretation": "The prediction differences are not clinical effects or causal evidence."
+}

@@ -144,28 +144,43 @@ def _interp_short_gaps(s: pd.Series, max_gap: int) -> pd.Series:
     return filled.where(~(isna & (run_len > max_gap)), np.nan)
 
 
+def _interp_short_gaps_within_groups(
+    s: pd.Series, groups: pd.Series, max_gap: int
+) -> pd.Series:
+    """Interpolate independently within days so later days cannot fill earlier gaps."""
+    if not s.index.equals(groups.index):
+        raise ValueError("Interpolation groups must use the same index as the series")
+    result = pd.Series(np.nan, index=s.index, dtype=float)
+    for indices in groups.groupby(groups, sort=False).groups.values():
+        result.loc[indices] = _interp_short_gaps(s.loc[indices], max_gap).to_numpy()
+    return result
+
+
 def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: str = "consensus",
                       max_gap_glucose: int = 30, max_gap_other: int = 10,
                       day_mode: str = "first_full", scale_by_consumed: bool = False,
-                      min_coverage: float = 0.8):
+                      min_coverage: float = 0.8,
+                      calibration_days: tuple[int, ...] = INPUT_DAYS):
     """Limpa um participante e devolve (DataFrame por minuto, dict de estatísticas de qualidade).
 
     Passos:
       1. arredonda timestamps ao minuto e junta linhas duplicadas;
       2. cria uma grade regular de 1 minuto (assim 'buraco de 30 min' é medido corretamente);
       3. glicose fora de [40, 400] vira NaN; interpola só buracos curtos (<= max_gap_glucose min);
-      4. unifica Libre e Dexcom em `glucose` (glucose_source):
-           'consensus' (padrão): média dos dois sensores, alinhados por participante. No dataset real o Libre lê
+      4. numera os dias usando cobertura de sensor e alinha Libre/Dexcom apenas com D1-D6:
+           'consensus' (padrão): média dos dois sensores, alinhados pela diferença mediana observada no histórico.
+           O alinhamento não usa D7+; sem sobreposição no histórico, os sensores não são deslocados.
+           No dataset real o Libre lê
                        ~20-30 mg/dL ABAIXO e o Dexcom ~20-40 ACIMA da glicemia de ponta de dedo (bio.csv); a média
                        dos dois fica a poucos mg/dL dela. Nos minutos em que só um sensor existe, ele é deslocado
-                       em metade do desvio mediano (Dexcom - Libre) do participante, para a série não dar
+                       em metade do desvio mediano do histórico (Dexcom - Libre), para a série não dar
                        "degraus" quando um sensor some. Ver `fingerstick_validation`.
            'libre_filled' | 'mean' | 'libre' | 'dexcom': alternativas (um sensor só, média simples...);
-      5. atividade: HR e calorias de atividade interpolados em buracos curtos. METs: alguns arquivos têm `METs`
-         (valor x 10) e outros `Intensity` (0/1) no lugar; nesses, METs é estimado de `Calories (Activity)`
-         (kcal/min = METs x kcal-por-MET do participante; 1 MET = 1º percentil do gasto por minuto);
+      5. atividade: HR e calorias de atividade interpolados em buracos curtos dentro de cada dia. METs e
+         kcal-por-MET são calibrados com D1-D6; em arquivos sem METs no histórico, METs é estimado de
+         `Calories (Activity)` do histórico;
       6. refeições: tipos normalizados (lanche); macros acima de MEAL_VALUE_CAPS (erros de digitação) viram
-         faltantes e são imputados pela mediana do mesmo tipo de refeição do participante; nas linhas SEM
+         faltantes e são imputados pela mediana do mesmo tipo de refeição observada em D1-D6; nas linhas SEM
          refeição o valor é 0 (não é dado faltante, é "não comeu");
       7. numera os dias D1..Dn por participante (day_mode):
            'first_full' (padrão): D1 = primeiro dia de calendário com glicose em >= min_coverage do dia.
@@ -190,6 +205,10 @@ def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: st
     stats["minutes_missing_rows"] = len(full) - len(df)
     df = df.reindex(full)
     df.index.name = "timestamp"
+    df["date"] = df.index.normalize()
+    if not calibration_days or any(int(day) < 1 for day in calibration_days):
+        raise ValueError("calibration_days must contain positive day numbers")
+    calibration_days = tuple(int(day) for day in calibration_days)
 
     # --- glicose
     for c in ("libre_gl", "dexcom_gl"):
@@ -197,8 +216,36 @@ def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: st
         stats[f"{c}_pct_missing_raw"] = round(100 * raw_s.isna().mean(), 2)
         out_of_range = raw_s.notna() & ((raw_s < GLUCOSE_MIN) | (raw_s > GLUCOSE_MAX))
         stats[f"{c}_out_of_range"] = int(out_of_range.sum())
-        df[c] = _interp_short_gaps(raw_s.where(~out_of_range), max_gap_glucose)
-    offset = (df["dexcom_gl"] - df["libre_gl"]).median()   # NaN se os sensores nunca coincidem
+        df[c] = _interp_short_gaps_within_groups(
+            raw_s.where(~out_of_range), df["date"], max_gap_glucose
+        )
+
+    if glucose_source in ("consensus", "libre_filled", "mean"):
+        coverage_glucose = df["libre_gl"].notna() | df["dexcom_gl"].notna()
+    elif glucose_source in ("libre", "dexcom"):
+        coverage_glucose = df[f"{glucose_source}_gl"].notna()
+    else:
+        raise ValueError("glucose_source deve ser 'consensus', 'libre_filled', 'mean', 'libre' ou 'dexcom'")
+
+    if day_mode == "calendar":
+        df["day"] = (df["date"] - df["date"].min()).dt.days + 1
+    elif day_mode == "first_full":
+        cov = coverage_glucose.groupby(df["date"]).sum() / 1440
+        full_dates = cov.index[cov >= min_coverage]
+        d0 = full_dates.min() if len(full_dates) else df["date"].min()
+        df["day"] = ((df["date"] - d0).dt.days + 1).clip(lower=0)
+    elif day_mode == "from_start":
+        df["day"] = ((df.index - df.index.min()) // pd.Timedelta(days=1)) + 1
+    else:
+        raise ValueError("day_mode deve ser 'first_full', 'calendar' ou 'from_start'")
+
+    calibration_mask = df["day"].isin(calibration_days)
+    stats["calibration_days"] = list(calibration_days)
+    paired_calibration = (
+        df.loc[calibration_mask, "dexcom_gl"] - df.loc[calibration_mask, "libre_gl"]
+    ).dropna()
+    offset = paired_calibration.median()   # NaN se não há sobreposição em D1-D6
+    stats["calibration_sensor_pairs"] = int(len(paired_calibration))
     stats["dexcom_minus_libre_median"] = round(float(offset), 2) if np.isfinite(offset) else np.nan
     if glucose_source == "consensus":
         if np.isfinite(offset):
@@ -207,7 +254,8 @@ def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: st
         else:                                                # sem sobreposição: usa o que existir
             df["glucose"] = df["libre_gl"].fillna(df["dexcom_gl"])
     elif glucose_source == "libre_filled":
-        df["glucose"] = df["libre_gl"].fillna(df["dexcom_gl"] - offset)
+        dexcom_adjustment = offset if np.isfinite(offset) else 0.0
+        df["glucose"] = df["libre_gl"].fillna(df["dexcom_gl"] - dexcom_adjustment)
     elif glucose_source == "mean":
         df["glucose"] = df[["libre_gl", "dexcom_gl"]].mean(axis=1, skipna=True)
     elif glucose_source in ("libre", "dexcom"):
@@ -221,26 +269,32 @@ def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: st
     # --- atividade (harmoniza arquivos com METs e arquivos com Intensity)
     cal = df["cal_activity"]
     mets = df["mets"] / 10.0                                 # o arquivo guarda METs x 10
-    has_mets = bool(mets.notna().mean() > 0.2)
+    calibration_mets = mets.loc[calibration_mask]
+    has_mets = bool(
+        len(calibration_mets) and calibration_mets.notna().mean() > 0.2
+    )
     if has_mets:                                             # kcal por MET medido neste participante
-        kcal_per_met = (cal / mets).where(mets > 0).replace([np.inf, -np.inf], np.nan).median()
+        kcal_per_met = (
+            cal.loc[calibration_mask] / calibration_mets
+        ).where(calibration_mets > 0).replace([np.inf, -np.inf], np.nan).median()
         stats["mets_source"] = "METs"
     else:                                                    # 1 MET = gasto mínimo por minuto (repouso)
-        pos = cal[cal > 0]
+        pos = cal.loc[calibration_mask & cal.gt(0)]
         kcal_per_met = pos.quantile(0.01) if len(pos) else np.nan
         stats["mets_source"] = "estimated_from_calories" if np.isfinite(kcal_per_met) else "missing"
     stats["kcal_per_met"] = round(float(kcal_per_met), 4) if np.isfinite(kcal_per_met) else np.nan
     # 0 kcal/min não existe com a pessoa viva (repouso ~1 kcal/min): é ausência de dado, não 0 METs
     mets_est = (cal.where(cal > 0) / kcal_per_met if np.isfinite(kcal_per_met) and kcal_per_met > 0
                 else pd.Series(np.nan, index=df.index))
-    df["mets"] = mets.fillna(mets_est) if has_mets else mets_est
+    df["mets"] = mets.fillna(mets_est)
     for c in ("hr", "mets", "cal_activity"):
-        df[c] = _interp_short_gaps(df[c], max_gap_other)
+        df[c] = _interp_short_gaps_within_groups(df[c], df["day"], max_gap_other)
     stats["hr_pct_missing"] = round(100 * df["hr"].isna().mean(), 2)
     stats["mets_pct_missing"] = round(100 * df["mets"].isna().mean(), 2)
 
     # --- refeições
     is_meal = df["meal_type"].notna()
+    calibration_meals = is_meal & calibration_mask
     stats["meal_values_capped"] = 0
     for c, cap in MEAL_VALUE_CAPS.items():
         bad = df[c] > cap
@@ -251,11 +305,14 @@ def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: st
     for c in NUTRIENTS:  # refeição com macro faltante/erro -> mediana do mesmo tipo de refeição do participante
         miss = is_meal & df[c].isna()
         if miss.any():
-            by_type = df.loc[is_meal].groupby("meal_type")[c].median()
+            by_type = df.loc[calibration_meals].groupby("meal_type")[c].median()
             fill = df.loc[miss, "meal_type"].map(by_type).astype(float)
-            fill = fill.fillna(df.loc[is_meal, c].median())
+            fill = fill.fillna(df.loc[calibration_meals, c].median())
             df.loc[miss, c] = fill
             stats["meal_values_imputed"] += int(miss.sum())
+    stats["meal_values_unresolved"] = int(
+        sum((is_meal & df[c].isna()).sum() for c in NUTRIENTS)
+    )
     if scale_by_consumed:
         factor = df["amount_consumed"].fillna(100.0) / 100.0
         for c in NUTRIENTS:
@@ -264,19 +321,6 @@ def clean_participant(raw: pd.DataFrame, participant_id: int, glucose_source: st
         df[c] = df[c].fillna(0.0)
     stats["n_meals"] = int(is_meal.sum())
 
-    # --- dias
-    df["date"] = df.index.normalize()
-    if day_mode == "calendar":
-        df["day"] = (df["date"] - df["date"].min()).dt.days + 1
-    elif day_mode == "first_full":
-        cov = df["glucose"].notna().groupby(df["date"]).sum() / 1440
-        full_dates = cov.index[cov >= min_coverage]
-        d0 = full_dates.min() if len(full_dates) else df["date"].min()
-        df["day"] = ((df["date"] - d0).dt.days + 1).clip(lower=0)
-    elif day_mode == "from_start":
-        df["day"] = ((df.index - df.index.min()) // pd.Timedelta(days=1)) + 1
-    else:
-        raise ValueError("day_mode deve ser 'first_full', 'calendar' ou 'from_start'")
     df["minute_of_day"] = df.index.hour * 60 + df.index.minute
     df.insert(0, "participant_id", participant_id)
     stats["n_days"] = int(df["day"].max())
@@ -675,7 +719,8 @@ def make_matrices(df: pd.DataFrame, target_col: str, splits: dict, prep: FittedP
 # 8. Pipeline completo
 # --------------------------------------------------------------------------------------
 def run_pipeline(raw_dir, out_dir, bio_path=None, glucose_source="consensus", day_mode="first_full",
-                 min_coverage=0.8, seed=42, scaler="standard", verbose=True) -> dict:
+                 min_coverage=0.8, seed=42, scaler="standard", verbose=True,
+                 calibration_days: tuple[int, ...] = INPUT_DAYS) -> dict:
     raw_dir, out_dir = Path(raw_dir), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     files = find_participant_files(raw_dir)
@@ -687,7 +732,8 @@ def run_pipeline(raw_dir, out_dir, bio_path=None, glucose_source="consensus", da
     minutes, stats = [], []
     for pid, path in files.items():
         m, s = clean_participant(load_participant_csv(path), pid, glucose_source=glucose_source,
-                                 day_mode=day_mode, min_coverage=min_coverage)
+                                 day_mode=day_mode, min_coverage=min_coverage,
+                                 calibration_days=calibration_days)
         minutes.append(m); stats.append(s)
     minute = pd.concat(minutes, ignore_index=True)
     stats = pd.DataFrame(stats)
@@ -728,6 +774,8 @@ def run_pipeline(raw_dir, out_dir, bio_path=None, glucose_source="consensus", da
     day_level.to_csv(out_dir / "dataset_day_level.csv", index=False)
     (out_dir / "splits.json").write_text(json.dumps(splits, indent=2))
     config = {"glucose_source": glucose_source, "day_mode": day_mode, "min_coverage": min_coverage,
+              "calibration_days": list(calibration_days),
+              "temporal_policy": "calibrate, impute, and interpolate using D1-D6 only",
               "seed": seed, "scaler": scaler, "behavior_features": BEHAVIOR_FEATURES,
               "glucose_features": GLUCOSE_FEATURES, "bio_features": BIO_FEATURES}
 

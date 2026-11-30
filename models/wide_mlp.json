@@ -1,0 +1,8 @@
+{
+  "n_features": 148,
+  "hidden_sizes": [
+    32
+  ],
+  "dropout": 0.3,
+  "input_clip": 5.0
+}

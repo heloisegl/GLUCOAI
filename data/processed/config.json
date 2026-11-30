@@ -2,6 +2,15 @@
   "glucose_source": "consensus",
   "day_mode": "first_full",
   "min_coverage": 0.8,
+  "calibration_days": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "temporal_policy": "calibrate, impute, and interpolate using D1-D6 only",
   "seed": 42,
   "scaler": "standard",
   "behavior_features": [

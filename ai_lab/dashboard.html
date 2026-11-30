@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CGMacros AI Lab — Painel local</title>
+<style>
+:root{color-scheme:light;--ink:#17252a;--muted:#52656b;--blue:#126782;--bg:#f4f7f8;--line:#d6e0e3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:#103d4a;color:#fff;padding:1.6rem max(1rem,calc((100vw - 1100px)/2))}
+main{max-width:1100px;margin:1.5rem auto;padding:0 1rem}h1{margin:.1rem 0}h2{margin-top:0;font-size:1.2rem}
+.status{display:inline-block;padding:.25rem .7rem;border-radius:1rem;font-weight:700}
+.blocked{background:#ffe5cb;color:#752d00}.ok{background:#d7f1df;color:#15572c}.unknown{background:#e5e9ec;color:#33464c}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
+section{background:#fff;border:1px solid var(--line);border-radius:.7rem;padding:1.15rem;margin-bottom:1rem}
+.metric{font-size:1.35rem;font-weight:700;color:var(--blue)}.muted{color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:.5rem;text-align:left;border-bottom:1px solid var(--line)}th{background:#edf4f6}
+code{background:#edf1f2;padding:.1rem .25rem;border-radius:.2rem}ul{padding-left:1.2rem}
+button,input,select{font:inherit;padding:.45rem;margin:.25rem;border:1px solid var(--line);border-radius:.3rem}
+button{background:var(--blue);color:#fff;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+canvas{width:100%;max-width:100%;border:1px solid var(--line);background:#fff}
+.controls{display:flex;flex-wrap:wrap;gap:.5rem}.controls label{display:grid;gap:.1rem}
+</style>
+</head>
+<body>
+<header><h1>CGMacros AI Lab</h1><p>Painel local de validação experimental</p>
+<span class="status ok">Estado atual: passed</span></header>
+<main>
+<section><h2>1. Estado de execução</h2>
+<p>AI Lab: <strong>passed</strong>; 30 aprovados, 0 reprovados, 30 no total.</p>
+<p>Validação integrada: <strong>execuções e compatibilidade aprovadas</strong>.
+Filtro computacional de suporte do candidato: <strong>passou</strong>.
+Isso não representa aprovação clínica ou evidência de eficácia.</p>
+<ul><li>training_donor_pattern_experiment: passou (código 0)</li><li>canonical_CGMacros_data_provenance: passou (código None)</li><li>held_out_test_participant_coverage: passou (código None)</li><li>exhaustive_training_template_comparison: passou (código None)</li><li>ai_lab_tests: passou (código 0)</li><li>model_sanity_tests: passou (código 0)</li><li>processed_data_checker: passou (código 0)</li></ul></section>
+
+<section><h2>2. MLP wide</h2>
+<div class="grid"><div><p>Features: <span class="metric">148</span></p>
+<p>Teste: MAE 16.64 mg/dL; RMSE 20.90 mg/dL; R² 0.559.</p></div>
+<div><p>Baseline média treino: MAE 28.73 mg/dL.</p>
+<p>Teste foi usado para tuning: <strong>False</strong>.</p></div></div>
+<p>Pré-processamento: calibração, imputação e interpolação prospectivas usando somente D1–D6.
+O clipping padronizado em ±5 não substitui o filtro de suporte.</p>
+<h3>MLP: observado versus previsto</h3>
+<p>Gráfico gerado com o split de teste salvo; esse conjunto não é usado na otimização genética.</p>
+<img src="/ai_lab/mlp_test_predictions.png" alt="Glicose observada versus prevista no teste"
+style="max-width:100%;height:auto" onerror="this.hidden=true"></section>
+
+<section><h2>3. Dados e integridade</h2>
+<p>Participantes wide: {&#x27;train&#x27;: 25, &#x27;valid&#x27;: 9, &#x27;test&#x27;: 9}.
+Splits por participante disjuntos: <strong>True</strong>.</p>
+<p>A matriz X reproduzida pelo pré-processador/clipping: <strong>True</strong>.
+Paridade da montagem wide com histórico e plano observado: <strong>True</strong>.</p>
+<p>Avisos do verificador de dados: <strong>3</strong>. Veja os logs do relatório de validação para detalhes.</p></section>
+
+<section><h2>4. Cobertura dos participantes de teste</h2>
+<p>1 de 9
+participantes suportados; bloqueios são mantidos sem relaxar o filtro OOD. A seleção usa somente D1–D6.</p>
+<table><thead><tr><th>Participante</th><th>Status</th><th>Referência prevista</th><th>Melhor prevista</th><th>Diferença</th><th>Motivo/contagem</th></tr></thead><tbody><tr><td>6</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>hist_hr_mean</td></tr><tr><td>10</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>d7_breakfast_hour</td></tr><tr><td>19</td><td>supported</td><td>117.73</td><td>107.10</td><td>-10.63</td><td>23 trajetórias suportadas</td></tr><tr><td>22</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>age, bmi, hdl, triglycerides, vldl, weight_lb</td></tr><tr><td>30</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>chol_hdl_ratio, hist_breakfast_calories, hist_breakfast_carbs, hist_breakfast_fat, hist_gl_std</td></tr><tr><td>32</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>dinner_hour</td></tr><tr><td>39</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>d3_gl_mean, hist_gl_std</td></tr><tr><td>45</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>homa_ir, insulin</td></tr><tr><td>46</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>cholesterol, d6_gl_mean, hist_gl_std, ldl, non_hdl</td></tr></tbody></table>
+<p>Enumeração exaustiva: 23
+trajetórias válidas; mínimo previsto 105.20 mg/dL
+(participante de treino 12).
+O AG encontrou esse mínimo em 4 de 5 seeds.</p>
+</section>
+
+<section><h2>5. Demonstração prospectiva atual</h2>
+<p>Status: <strong>completed</strong>. Participante: 19;
+histórico usado: [1, 2, 3, 4, 5, 6].</p>
+<p>Baseline previsto: 117.73 mg/dL; melhor candidato: 107.10 mg/dL; diferença prevista: -10.63 mg/dL.</p>
+<p>Nearest support-valid training trajectory by standardized D1-D6 history and available bio-profile; not the participant&#x27;s observed personal baseline.</p>
+<p>Trajetórias de treino: baseline 13;
+selecionada 15.</p>
+<p>Resultados observados D7–D9 do participante usados na seleção:
+<strong>não</strong>.</p>
+<p>Features genéticas fora do suporte de treino: <code>nenhuma listada</code>.</p>
+<p class="muted">A ausência de recomendação válida é reportada, não contornada.</p>
+<h3>Histórico D1–D6</h3>
+<label for="participant-select">Participante do split de teste:</label>
+<select id="participant-select"><option>Carregando participantes…</option></select>
+<button id="load-history" type="button">Carregar histórico D1–D6</button>
+<p id="history-status" class="muted">O histórico será carregado pelo servidor local.</p>
+<div class="grid">
+<div><h4>Glicose diária (mg/dL)</h4><canvas id="glucose-chart" width="640" height="250"></canvas></div>
+<div><h4>Calorias e carboidratos</h4><canvas id="behavior-chart" width="640" height="250"></canvas></div>
+</div>
+<div id="history-table"></div>
+<h3>Configuração da busca genética</h3>
+<div class="controls">
+<label>População <input id="population-size" type="number" min="2" max="100" value="30"></label>
+<label>Gerações <input id="generation-count" type="number" min="1" max="100" value="30"></label>
+<label>Taxa de crossover <input id="crossover-rate" type="number" min="0" max="1" step="0.05" value="0.8"></label>
+<label>Taxa de mutação <input id="mutation-rate" type="number" min="0" max="1" step="0.05" value="0.1"></label>
+<label>Seed <input id="run-seed" type="number" value="42"></label>
+</div>
+<button id="run-recommendation" type="button">Executar validação e recomendação</button>
+<p id="recommendation-status" role="status" aria-live="polite"></p>
+<div id="recommendation-result"></div>
+<canvas id="fitness-chart" width="900" height="300" hidden></canvas></section>
+
+<section><h2>6. Algoritmo genético e execuções históricas</h2>
+<p>O GA escolhe entre trajetórias D7–D9 completas observadas no conjunto de treino. Mantém o horário e as métricas de wearable do participante fixos; totais nutricionais são recalculados. Usa baseline inicial, torneio, crossover, mutação, elitismo e seed.</p>
+<p><strong>As linhas abaixo são históricas e invalidadas:</strong> 900/900 candidatos por execução extrapolaram ao menos um intervalo feature-wise do treino.</p>
+<table><thead><tr><th>Seed</th><th>Baseline (mg/dL)</th><th>Melhor candidato histórico (mg/dL)</th><th>Diferença prevista</th><th>Suporte empírico</th></tr></thead><tbody><tr><td>7</td><td>105.49</td><td>85.17</td><td>-20.32</td><td>900/900 fora do suporte</td></tr><tr><td>17</td><td>105.49</td><td>81.46</td><td>-24.04</td><td>900/900 fora do suporte</td></tr><tr><td>42</td><td>105.49</td><td>80.56</td><td>-24.93</td><td>900/900 fora do suporte</td></tr><tr><td>73</td><td>105.49</td><td>85.63</td><td>-19.86</td><td>900/900 fora do suporte</td></tr><tr><td>101</td><td>105.49</td><td>83.07</td><td>-22.42</td><td>900/900 fora do suporte</td></tr><tr><td>42</td><td colspan='4'>Repetição: True — dados históricos também invalidados por OOD</td></tr></tbody></table>
+<h3>Biblioteca de trajetórias dos participantes de treino</h3>
+<p>Status: <strong>supported_training_template_experiment</strong>.
+Planos dentro do suporte: 23/
+23.</p>
+<p>Baseline de treino: 13;
+trajetória selecionada: 15.</p>
+<p>Model-based estimates from a training-only behavior library; not a personal intervention, causal effect, or clinical benefit.</p>
+<p class="muted">Os resultados numéricos históricos não são recomendações vigentes nem evidência clínica.</p></section>
+
+<section><h2>7. Limitações e interpretação</h2>
+<ul><li>A faixa min/max observada no treino é um filtro computacional conservador, não um limite clínico ou nutricional.</li>
+<li>Clipping em ±5 não transforma uma entrada extrapolada em observação representativa do treino.</li>
+<li>O modelo foi treinado com poucos participantes; o teste tem nove indivíduos.</li>
+<li>A demonstração individual não mede eficácia de intervenção. Diferenças previstas não demonstram efeito causal ou clínico.</li>
+<li>Se a entrada histórica estiver incompleta ou não houver plano de treino com suporte, a execução fica bloqueada em vez de emitir plano.</li>
+<li>O baseline é a trajetória de treino mais próxima no histórico e perfil disponíveis; não é a repetição do plano pessoal observado.</li></ul>
+<p>Execução: <code>b28a20c0c90042dbba129b36d84efc55</code>;
+gerada em 2026-11-30T20:02:23.756281+00:00.
+SHA-256 MLP: <code>4e1cdbd77134f9c9565223b79d70ac4109c0ab453653b57a92da2bd9a17611d3</code>.</p>
+<p class="muted">Painel local; nenhum serviço web externo ou biblioteca web é carregado.</p></section>
+</main><script src="/ai_lab/static/dashboard.js"></script></body></html>

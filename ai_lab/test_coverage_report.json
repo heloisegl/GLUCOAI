@@ -1,0 +1,167 @@
+{
+  "status": "completed",
+  "generated_at_utc": "2026-11-30T20:03:13.121380+00:00",
+  "seed": 42,
+  "participants_in_test_split": 9,
+  "supported_participants": 1,
+  "blocked_participants": 8,
+  "history_days_used": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "test_future_outcomes_used_for_selection": false,
+  "candidate_source": "complete D7-D9 trajectories from training participants",
+  "algorithm_parameters": {
+    "population_size": 30,
+    "generations": 30,
+    "crossover_rate": 0.8,
+    "mutation_rate": 0.1
+  },
+  "participants": [
+    {
+      "participant_id": 6,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['hist_hr_mean']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "hist_hr_mean"
+      ]
+    },
+    {
+      "participant_id": 10,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['d7_breakfast_hour']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "d7_breakfast_hour"
+      ]
+    },
+    {
+      "participant_id": 19,
+      "status": "supported",
+      "reason": null,
+      "baseline_prediction_mg_dl": 117.7313003540039,
+      "best_prediction_mg_dl": 107.09978485107422,
+      "predicted_difference_mg_dl": -10.631515502929688,
+      "baseline_valid": true,
+      "support_valid_training_templates": 23,
+      "baseline_source_training_participant_id": 13,
+      "best_source_training_participant_id": 15,
+      "out_of_support_features": []
+    },
+    {
+      "participant_id": 22,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['age', 'bmi', 'hdl', 'triglycerides', 'vldl', 'weight_lb']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "age",
+        "bmi",
+        "hdl",
+        "triglycerides",
+        "vldl",
+        "weight_lb"
+      ]
+    },
+    {
+      "participant_id": 30,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['chol_hdl_ratio', 'hist_breakfast_calories', 'hist_breakfast_carbs', 'hist_breakfast_fat', 'hist_gl_std']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "chol_hdl_ratio",
+        "hist_breakfast_calories",
+        "hist_breakfast_carbs",
+        "hist_breakfast_fat",
+        "hist_gl_std"
+      ]
+    },
+    {
+      "participant_id": 32,
+      "status": "blocked",
+      "reason": "Cannot construct a complete historical reference; missing: ['dinner_hour']; rejected={'candidate_evaluations': 0}; out_of_support_features=['dinner_hour']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "dinner_hour"
+      ]
+    },
+    {
+      "participant_id": 39,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['d3_gl_mean', 'hist_gl_std']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "d3_gl_mean",
+        "hist_gl_std"
+      ]
+    },
+    {
+      "participant_id": 45,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['homa_ir', 'insulin']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "homa_ir",
+        "insulin"
+      ]
+    },
+    {
+      "participant_id": 46,
+      "status": "blocked",
+      "reason": "No training behavior template is within empirical feature support; rejected={'outside_training_feature_support': 23, 'outside_training_fixed_context_support': 23, 'nonfinite_prediction': 0, 'negative_prediction': 0, 'outside_training_target_range': 0, 'excluded_incomplete_training_templates': 2, 'candidate_evaluations': 0}; out_of_support_features=['cholesterol', 'd6_gl_mean', 'hist_gl_std', 'ldl', 'non_hdl']; valid_candidates_seen=0; baseline_valid=False",
+      "baseline_prediction_mg_dl": null,
+      "best_prediction_mg_dl": null,
+      "predicted_difference_mg_dl": null,
+      "baseline_valid": false,
+      "valid_candidates_seen": 0,
+      "support_valid_training_templates": 0,
+      "out_of_support_features": [
+        "cholesterol",
+        "d6_gl_mean",
+        "hist_gl_std",
+        "ldl",
+        "non_hdl"
+      ]
+    }
+  ],
+  "interpretation": "Coverage is descriptive for the held-out test participants; blocked cases remain blocked and no support rule was relaxed. Predictions are not clinical effects."
+}

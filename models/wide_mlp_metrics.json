@@ -1,0 +1,65 @@
+{
+  "task": "direct D9 mean glucose prediction",
+  "target": "target_d9_gl_mean",
+  "preprocessing": {
+    "calibration_days": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "temporal_policy": "calibrate, impute, and interpolate using D1-D6 only"
+  },
+  "features": 148,
+  "split_rows": {
+    "train": 25,
+    "valid": 9,
+    "test": 9
+  },
+  "split_participants": {
+    "train": 25,
+    "valid": 9,
+    "test": 9
+  },
+  "best_epoch": 55,
+  "training": {
+    "hidden_sizes": [
+      32
+    ],
+    "dropout": 0.3,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "max_epochs": 600,
+    "patience": 40,
+    "seed": 42,
+    "input_clip": 5.0
+  },
+  "mlp": {
+    "validation": {
+      "mae": 4.60075552857953,
+      "rmse": 6.641335822820762,
+      "r2": 0.9061210472799144
+    },
+    "test": {
+      "mae": 16.64475436238105,
+      "rmse": 20.900841389992756,
+      "r2": 0.5591559352785125
+    }
+  },
+  "baseline_train_mean": {
+    "validation": {
+      "mae": 16.17733719135803,
+      "rmse": 21.834302460662936,
+      "r2": -0.014696116077348886
+    },
+    "test": {
+      "mae": 28.733466563786003,
+      "rmse": 33.074647123721924,
+      "r2": -0.1039461715721437
+    }
+  },
+  "test_used_for_tuning": false,
+  "model_path": "models/wide_mlp.pt"
+}
