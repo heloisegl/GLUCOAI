@@ -1,4 +1,4 @@
-"""Generate a self-contained local HTML dashboard from recorded project reports."""
+"""Generate the local CGMacros dashboard from the current JSON reports."""
 from __future__ import annotations
 
 import html
@@ -8,242 +8,789 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "ai_lab/dashboard.html"
 
+CHECK_LABELS = {
+    "training_donor_pattern_experiment": "Experimento com trajetórias do treino",
+    "canonical_CGMacros_data_provenance": "Proveniência da base CGMacros",
+    "held_out_test_participant_coverage": "Cobertura dos participantes de teste",
+    "exhaustive_training_template_comparison": "Comparação com enumeração completa",
+    "ai_lab_tests": "Testes automatizados do AI Lab",
+    "model_sanity_tests": "Teste de sanidade da MLP",
+    "processed_data_checker": "Verificação dos dados processados",
+}
 
-def _read_json(path: Path):
-    return json.loads(path.read_text()) if path.is_file() else None
+FEATURE_LABELS = {
+    "hist_hr_mean": "média da frequência cardíaca no histórico",
+    "d7_breakfast_hour": "horário do café da manhã no D7",
+    "age": "idade",
+    "bmi": "IMC",
+    "hdl": "HDL",
+    "triglycerides": "triglicerídeos",
+    "vldl": "VLDL",
+    "weight_lb": "peso",
+    "chol_hdl_ratio": "relação colesterol/HDL",
+    "hist_breakfast_calories": "calorias do café da manhã no histórico",
+    "hist_breakfast_carbs": "carboidratos do café da manhã no histórico",
+    "hist_breakfast_fat": "gordura do café da manhã no histórico",
+    "hist_gl_std": "variação da glicose no histórico",
+    "dinner_hour": "horário do jantar no histórico",
+    "d3_gl_mean": "glicose média no D3",
+    "homa_ir": "índice HOMA-IR",
+    "insulin": "insulina",
+    "cholesterol": "colesterol",
+    "d6_gl_mean": "glicose média no D6",
+    "ldl": "LDL",
+    "non_hdl": "colesterol não-HDL",
+}
 
 
-def _fmt(value, digits: int = 2) -> str:
+def _read_json(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8") as file:
+        return json.load(file)
+
+
+def _esc(value: object) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def _fmt(value: object, digits: int = 2) -> str:
     if value is None:
-        return "não disponível"
+        return "—"
+    if isinstance(value, bool):
+        return "Sim" if value else "Não"
     if isinstance(value, (int, float)):
-        return f"{value:.{digits}f}"
-    return str(value)
+        return f"{value:.{digits}f}".replace(".", ",")
+    return _esc(value)
 
 
-def _seed_table(runs: list[dict] | None) -> str:
-    if not runs:
-        return "<p>Não há execuções de seeds persistidas.</p>"
+def _signed(value: float, digits: int = 1) -> str:
+    sign = "+" if value > 0 else "−" if value < 0 else ""
+    return f"{sign}{abs(value):.{digits}f}".replace(".", ",")
+
+
+def _line_chart_svg(history: list[dict], minimum: float | None = None) -> str:
+    if not history:
+        return '<p class="muted">Histórico de gerações indisponível neste relatório.</p>'
+
+    width, height = 900, 360
+    left, right, top, bottom = 82, 28, 38, 72
+    plot_width, plot_height = width - left - right, height - top - bottom
+    values = [
+        float(row[key])
+        for row in history
+        for key in ("best_fitness", "mean_fitness")
+        if row.get(key) is not None
+    ]
+    if minimum is not None:
+        values.append(float(minimum))
+    if not values:
+        return '<p class="muted">Histórico de gerações indisponível neste relatório.</p>'
+    low, high = min(values), max(values)
+    padding = max((high - low) * 0.12, 0.5)
+    low -= padding
+    high += padding
+    generations = [int(row["generation"]) for row in history]
+
+    def x_at(index: int) -> float:
+        return left + (plot_width * index / max(len(history) - 1, 1))
+
+    def y_at(value: float) -> float:
+        return top + plot_height * (high - value) / max(high - low, 1e-9)
+
+    grid = []
+    for tick in range(5):
+        value = high - (high - low) * tick / 4
+        y = top + plot_height * tick / 4
+        grid.append(
+            f'<line class="grid-line" x1="{left}" y1="{y:.1f}" '
+            f'x2="{width-right}" y2="{y:.1f}"/>'
+            f'<text class="axis-tick" x="{left-10}" y="{y+4:.1f}" '
+            f'text-anchor="end">{_fmt(value, 1)}</text>'
+        )
+
+    series = [
+        ("best_fitness", "Melhor previsão", "chart-line--best"),
+        ("mean_fitness", "Média da população", "chart-line--mean"),
+    ]
+    paths = []
+    points = []
+    legend = []
+    for key, label, css_class in series:
+        coords = [
+            (x_at(index), y_at(float(row[key])))
+            for index, row in enumerate(history)
+            if row.get(key) is not None
+        ]
+        path_data = " ".join(
+            ("M" if index == 0 else "L") + f" {x:.1f} {y:.1f}"
+            for index, (x, y) in enumerate(coords)
+        )
+        paths.append(f'<path class="chart-line {css_class}" d="{path_data}"/>')
+        points.extend(
+            f'<circle class="chart-point {css_class}" cx="{x:.1f}" cy="{y:.1f}" r="3.5"/>'
+            for x, y in coords
+        )
+        legend.append(
+            f'<span class="legend-item"><i class="legend-swatch {css_class}"></i>'
+            f'{_esc(label)}</span>'
+        )
+
+    minimum_line = ""
+    if minimum is not None:
+        minimum_y = y_at(float(minimum))
+        minimum_line = (
+            f'<line class="chart-minimum" x1="{left}" y1="{minimum_y:.1f}" '
+            f'x2="{width-right}" y2="{minimum_y:.1f}"/>'
+            f'<text class="chart-minimum-label" x="{width-right-4}" '
+            f'y="{minimum_y-7:.1f}" text-anchor="end">'
+            f'Mínimo enumerado {_fmt(minimum)} mg/dL</text>'
+        )
+        legend.append(
+            '<span class="legend-item"><i class="legend-swatch legend-swatch--minimum"></i>'
+            'Mínimo da enumeração</span>'
+        )
+
+    x_ticks = sorted(set((0, len(history) // 2, len(history) - 1)))
+    x_labels = "".join(
+        f'<text class="axis-tick" x="{x_at(index):.1f}" y="{height-bottom+24}" '
+        f'text-anchor="middle">{generations[index]}</text>'
+        for index in x_ticks
+    )
+    return f"""<figure class="chart-figure">
+<svg class="chart-svg" viewBox="0 0 {width} {height}" role="img"
+aria-label="Convergência do algoritmo genético por geração">
+<title>Convergência do algoritmo genético</title>
+{''.join(grid)}
+<line class="axis-line" x1="{left}" y1="{top}" x2="{left}" y2="{height-bottom}"/>
+<line class="axis-line" x1="{left}" y1="{height-bottom}" x2="{width-right}" y2="{height-bottom}"/>
+{minimum_line}{''.join(paths)}{''.join(points)}{x_labels}
+<text class="axis-title" transform="translate(25 {top + plot_height/2:.1f}) rotate(-90)"
+text-anchor="middle">Glicose prevista no D9 (mg/dL)</text>
+<text class="axis-title" x="{left + plot_width/2:.1f}" y="{height-12}"
+text-anchor="middle">Geração</text>
+</svg><figcaption class="chart-legend">{''.join(legend)}</figcaption></figure>"""
+
+
+def _bar_chart_svg(values: list[tuple[str, float]]) -> str:
+    if not values:
+        return '<p class="muted">Previsões indisponíveis neste relatório.</p>'
+
+    width, height = 740, 330
+    left, right, top, bottom = 76, 26, 28, 72
+    plot_width, plot_height = width - left - right, height - top - bottom
+    max_value = max(value for _, value in values)
+    y_max = max(130.0, max_value * 1.08)
+    bars = []
+    labels = []
+    band = plot_width / len(values)
+    bar_width = min(112.0, band * 0.56)
+    colors = ("#697784", "#176b9a", "#16845b")
+    for index, (label, value) in enumerate(values):
+        x = left + band * (index + 0.5)
+        bar_height = value / y_max * plot_height
+        y = top + plot_height - bar_height
+        bars.append(
+            f'<rect class="bar" x="{x-bar_width/2:.1f}" y="{y:.1f}" '
+            f'width="{bar_width:.1f}" height="{bar_height:.1f}" '
+            f'fill="{colors[index % len(colors)]}"/>'
+            f'<text class="bar-value" x="{x:.1f}" y="{y-9:.1f}" '
+            f'text-anchor="middle">{_fmt(value)}</text>'
+        )
+        labels.append(
+            f'<text class="axis-tick" x="{x:.1f}" y="{height-bottom+22}" '
+            f'text-anchor="middle">{_esc(label)}</text>'
+        )
+    grid = []
+    for tick in range(5):
+        value = y_max * (1 - tick / 4)
+        y = top + plot_height * tick / 4
+        grid.append(
+            f'<line class="grid-line" x1="{left}" y1="{y:.1f}" '
+            f'x2="{width-right}" y2="{y:.1f}"/>'
+            f'<text class="axis-tick" x="{left-10}" y="{y+4:.1f}" '
+            f'text-anchor="end">{_fmt(value, 0)}</text>'
+        )
+    return f"""<figure class="chart-figure">
+<svg class="chart-svg chart-svg--bars" viewBox="0 0 {width} {height}" role="img"
+aria-label="Previsão da referência, do melhor plano e do mínimo enumerado">
+<title>Previsões de glicose para D9</title>
+{''.join(grid)}
+<line class="axis-line" x1="{left}" y1="{top}" x2="{left}" y2="{height-bottom}"/>
+<line class="axis-line" x1="{left}" y1="{height-bottom}" x2="{width-right}" y2="{height-bottom}"/>
+{''.join(bars)}{''.join(labels)}
+<text class="axis-title" transform="translate(25 {top + plot_height/2:.1f}) rotate(-90)"
+text-anchor="middle">Glicose prevista (mg/dL)</text>
+</svg><figcaption class="muted">Eixo a partir de 0. Valores menores representam previsões menores do modelo, não efeito clínico.</figcaption></figure>"""
+
+
+def _plan_cell(reference: dict, selected: dict, field: str, digits: int) -> str:
+    ref_value = float(reference[field])
+    selected_value = float(selected[field])
+    difference = selected_value - ref_value
+    return (
+        '<div class="plan-values">'
+        f'<span>Ref. <strong>{_fmt(ref_value, digits)}</strong></span>'
+        f'<span>Plano <strong>{_fmt(selected_value, digits)}</strong></span>'
+        f'<span class="difference">Δ {_signed(difference, digits)}</span>'
+        "</div>"
+    )
+
+
+def _plan_table(reference: list[dict], selected: list[dict]) -> str:
+    by_day = {int(row["day"]): row for row in selected}
+    reference_by_day = {int(row["day"]): row for row in reference}
+    metrics = [
+        ("Calorias (kcal)", "cal_total", 0),
+        ("Carboidratos (g)", "carbs_total", 1),
+        ("Proteína (g)", "protein_total", 1),
+        ("Gordura (g)", "fat_total", 1),
+        ("Fibra (g)", "fiber_total", 1),
+        ("Refeições", "n_meals", 0),
+        ("Lanches", "n_snacks", 0),
+    ]
     rows = []
-    for run in runs:
-        if "best_candidate_prediction_mg_dl" not in run:
-            rows.append(
-                f"<tr><td>{run.get('seed')}</td><td colspan='4'>Repetição: "
-                f"{html.escape(str(run.get('exactly_reproduced')))}"
-                " — dados históricos também invalidados por OOD</td></tr>"
+    for day in (7, 8, 9):
+        ref_row = reference_by_day.get(day)
+        selected_row = by_day.get(day)
+        if not ref_row or not selected_row:
+            continue
+        cells = "".join(
+            f"<td data-label='{_esc(label)}'>"
+            f"{_plan_cell(ref_row, selected_row, field, digits)}</td>"
+            for label, field, digits in metrics
+        )
+        rows.append(f"<tr><th scope='row'>D{day}</th>{cells}</tr>")
+    return (
+        "<div class='table-scroll'><table class='plan-table'><thead><tr>"
+        "<th>Dia</th>"
+        + "".join(f"<th>{_esc(label)}</th>" for label, _, _ in metrics)
+        + "</tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table></div>"
+    )
+
+
+def _plan_cards(reference: list[dict], selected: list[dict]) -> str:
+    reference_by_day = {int(row["day"]): row for row in reference}
+    metrics = [
+        ("Calorias (kcal)", "cal_total", 0),
+        ("Carboidratos (g)", "carbs_total", 1),
+        ("Proteína (g)", "protein_total", 1),
+        ("Gordura (g)", "fat_total", 1),
+        ("Fibra (g)", "fiber_total", 1),
+        ("Refeições", "n_meals", 0),
+        ("Lanches", "n_snacks", 0),
+    ]
+    cards = []
+    for selected_row in selected:
+        day = int(selected_row["day"])
+        reference_row = reference_by_day.get(day)
+        if reference_row is None:
+            continue
+        metric_rows = []
+        for label, field, digits in metrics:
+            reference_value = float(reference_row[field])
+            selected_value = float(selected_row[field])
+            difference = selected_value - reference_value
+            scale = max(reference_value, selected_value, 1.0)
+            reference_width = reference_value / scale * 100
+            selected_width = selected_value / scale * 100
+            delta_class = (
+                "metric-delta--lower" if difference < 0
+                else "metric-delta--higher" if difference > 0
+                else "metric-delta--equal"
             )
+            metric_rows.append(
+                f"""<div class="plan-metric">
+<div class="plan-metric-heading"><span>{_esc(label)}</span>
+<span class="metric-delta {delta_class}">Δ {_signed(difference, digits)}</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: {_fmt(reference_value, digits)}">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:{reference_width:.2f}%"></i></span>
+<strong>{_fmt(reference_value, digits)}</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: {_fmt(selected_value, digits)}">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:{selected_width:.2f}%"></i></span>
+<strong>{_fmt(selected_value, digits)}</strong></div>
+</div>"""
+            )
+        cards.append(
+            f'<article class="plan-day-card"><h3>D{day}</h3>'
+            + "".join(metric_rows)
+            + "</article>"
+        )
+    return '<div class="plan-day-grid">' + "".join(cards) + "</div>"
+
+
+def _simple_reason(participant: dict) -> str:
+    if participant.get("status") == "supported":
+        count = participant.get("support_valid_training_templates", 0)
+        return f"Há {count} trajetórias observadas do treino compatíveis."
+    features = participant.get("out_of_support_features", [])
+    if "dinner_hour" in features:
+        return "Falta o horário do jantar no histórico necessário para montar a comparação."
+    translated = [FEATURE_LABELS.get(name, name.replace("_", " ")) for name in features]
+    if translated:
+        return (
+            "O perfil ou histórico tem valores fora da faixa observada no treino: "
+            + ", ".join(translated) + "."
+        )
+    return "Não foi possível montar uma comparação prospectiva com os dados disponíveis."
+
+
+def _short_reason(participant: dict) -> str:
+    if participant.get("status") == "supported":
+        return "Trajetórias de treino compatíveis"
+    features = participant.get("out_of_support_features", [])
+    if "dinner_hour" in features:
+        return "Histórico incompleto"
+    if features:
+        first = FEATURE_LABELS.get(features[0], features[0].replace("_", " "))
+        suffix = f" +{len(features) - 1}" if len(features) > 1 else ""
+        return f"Fora da faixa: {first}{suffix}"
+    return "Sem trajetória compatível"
+
+
+def _coverage_grid(coverage: dict) -> str:
+    tiles = []
+    for participant in coverage.get("participants", []):
+        supported = participant.get("status") == "supported"
+        status_text = "Suportado" if supported else "Bloqueado"
+        tile_class = "coverage-tile--supported" if supported else "coverage-tile--blocked"
+        reason = _simple_reason(participant)
+        short_reason = _short_reason(participant)
+        participant_id = _fmt(participant.get("participant_id"), 0)
+        tiles.append(
+            f"""<details class="coverage-tile {tile_class}" title="{_esc(reason)}">
+<summary><span class="coverage-number">{participant_id}</span>
+<span class="coverage-status">{status_text}</span>
+<span class="coverage-short">{_esc(short_reason)}</span></summary>
+<p>{_esc(reason)}</p>
+</details>"""
+        )
+    return '<div class="coverage-grid">' + "".join(tiles) + "</div>"
+
+
+def _coverage_table(coverage: dict) -> str:
+    rows = []
+    for participant in coverage.get("participants", []):
+        supported = participant.get("status") == "supported"
+        status_text = "Suportado" if supported else "Bloqueado"
+        status_class = "state-pill--ok" if supported else "state-pill--warning"
+        rows.append(
+            "<tr>"
+            f"<th scope='row'>{_fmt(participant.get('participant_id'), 0)}</th>"
+            f"<td><span class='state-pill {status_class}'>{status_text}</span></td>"
+            f"<td>{_fmt(participant.get('baseline_prediction_mg_dl'))}</td>"
+            f"<td>{_fmt(participant.get('best_prediction_mg_dl'))}</td>"
+            f"<td>{_fmt(participant.get('predicted_difference_mg_dl'))}</td>"
+            f"<td>{_esc(_simple_reason(participant))}</td>"
+            "</tr>"
+        )
+    return (
+        "<div class='table-scroll'><table><thead><tr>"
+        "<th>Participante</th><th>Status</th><th>Referência prevista</th>"
+        "<th>Melhor previsão</th><th>Diferença</th><th>Motivo</th>"
+        "</tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table></div>"
+    )
+
+
+def _pipeline_svg(provenance: dict, feature_count: object, template_count: object) -> str:
+    raw_count = _fmt(provenance.get("source_participant_csv_count"), 0)
+    eligible_count = _fmt(provenance.get("eligible_participant_count"), 0)
+    feature_text = _fmt(feature_count, 0)
+    template_text = _fmt(template_count, 0)
+    labels = [
+        ("Dados CGMacros", f"{raw_count} participantes; {eligible_count} elegíveis"),
+        ("Rede neural MLP", f"{feature_text} variáveis"),
+        ("Algoritmo genético", f"{template_text} trajetórias"),
+        ("Plano D7–D9", "Previsão para D9"),
+    ]
+    nodes = []
+    for index, (title, detail) in enumerate(labels):
+        x = index * 280
+        nodes.append(
+            f'<g class="pipeline-node"><rect x="{x}" y="20" width="240" height="112" rx="16"/>'
+            f'<text class="pipeline-title" x="{x + 123}" y="66" text-anchor="middle">'
+            f'{_esc(title)}</text><text class="pipeline-detail" x="{x + 123}" y="94" '
+            f'text-anchor="middle">{_esc(detail)}</text></g>'
+        )
+    arrows = "".join(
+        f'<path class="pipeline-arrow" marker-end="url(#pipeline-arrowhead)" '
+        f'd="M {index * 280 + 246} 76 H {index * 280 + 270}"/>'
+        for index in range(3)
+    )
+    desktop_svg = f"""<svg class="pipeline-svg pipeline-svg--desktop" viewBox="0 0 1080 152"
+role="img" aria-label="Fluxo: dados CGMacros, rede neural MLP, algoritmo genético e previsão">
+<defs><marker id="pipeline-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="4"
+orient="auto"><path d="M0,0 L8,4 L0,8 Z" class="pipeline-arrowhead"/></marker></defs>
+{''.join(nodes)}{arrows}
+</svg>"""
+    mobile_nodes = []
+    for index, (title, detail) in enumerate(labels):
+        y = 16 + index * 132
+        mobile_nodes.append(
+            f'<g class="pipeline-node"><rect x="22" y="{y}" width="336" height="104" rx="16"/>'
+            f'<text class="pipeline-title" x="190" y="{y + 44}" text-anchor="middle">'
+            f'{_esc(title)}</text><text class="pipeline-detail" x="190" y="{y + 72}" '
+            f'text-anchor="middle">{_esc(detail)}</text></g>'
+        )
+    mobile_arrows = "".join(
+        f'<path class="pipeline-arrow pipeline-arrow--vertical" '
+        f'marker-end="url(#pipeline-arrowhead-mobile)" '
+        f'd="M 190 {16 + index * 132 + 106} V {16 + (index + 1) * 132 - 8}"/>'
+        for index in range(3)
+    )
+    mobile_svg = f"""<svg class="pipeline-svg pipeline-svg--mobile" viewBox="0 0 380 544"
+role="img" aria-label="Fluxo vertical: dados CGMacros, rede neural MLP, algoritmo genético e previsão">
+<defs><marker id="pipeline-arrowhead-mobile" markerWidth="8" markerHeight="8" refX="4" refY="6"
+orient="auto"><path d="M0,0 L4,8 L8,0 Z" class="pipeline-arrowhead"/></marker></defs>
+{''.join(mobile_nodes)}{mobile_arrows}
+</svg>"""
+    return desktop_svg + mobile_svg
+
+
+def _badge_icon(kind: str) -> str:
+    paths = {
+        "ok": '<path d="m5 12 4 4L19 6"/>',
+        "split": '<path d="M12 3v18M5 7h14M5 17h14"/>',
+        "tests": '<path d="m5 12 4 4L19 6"/>',
+        "coverage": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    }
+    return (
+        '<svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+        f'<g fill="none" stroke="currentColor" stroke-width="2" '
+        f'stroke-linecap="round" stroke-linejoin="round">{paths[kind]}</g></svg>'
+    )
+
+
+def _historical_table(historical: dict) -> str:
+    rows = []
+    for run in historical.get("runs", []):
+        if "best_candidate_prediction_mg_dl" not in run:
             continue
         rows.append(
             "<tr>"
-            f"<td>{run['seed']}</td>"
+            f"<td>{_fmt(run.get('seed'), 0)}</td>"
             f"<td>{_fmt(run.get('baseline_prediction_mg_dl'))}</td>"
             f"<td>{_fmt(run.get('best_candidate_prediction_mg_dl'))}</td>"
             f"<td>{_fmt(run.get('predicted_difference_mg_dl'))}</td>"
-            f"<td>{run.get('out_of_training_support_candidates', 'n/a')}/"
-            "900 fora do suporte</td></tr>"
+            f"<td>{_fmt(run.get('out_of_training_support_candidates'), 0)}/900</td>"
+            "</tr>"
         )
     return (
-        "<table><thead><tr><th>Seed</th><th>Baseline (mg/dL)</th>"
-        "<th>Melhor candidato histórico (mg/dL)</th><th>Diferença prevista</th>"
-        "<th>Suporte empírico</th></tr></thead><tbody>"
+        "<div class='table-scroll'><table><thead><tr>"
+        "<th>Seed</th><th>Referência prevista</th><th>Previsão histórica</th>"
+        "<th>Diferença</th><th>Candidatos fora da faixa</th>"
+        "</tr></thead><tbody>"
         + "".join(rows)
-        + "</tbody></table>"
+        + "</tbody></table></div>"
+        if rows else "<p>Não há execuções históricas registradas.</p>"
     )
 
 
 def render() -> Path:
-    validation = _read_json(ROOT / "ai_lab/final_validation.json") or {}
-    ai_lab = _read_json(ROOT / "ai_lab/report.json") or {}
-    metrics = _read_json(ROOT / "models/wide_mlp_metrics.json") or {}
-    demo = _read_json(ROOT / "ai_lab/demo_report.json") or {}
-    historical = _read_json(ROOT / "ai_lab/historical_seed_runs.json") or {}
-    pattern_experiment = _read_json(ROOT / "ai_lab/pattern_support_report.json") or {}
-    coverage = _read_json(ROOT / "ai_lab/test_coverage_report.json") or {}
-    exhaustive = validation.get("exhaustive_training_template_comparison", {})
-    status = validation.get("status", "not_run")
-    blocked = status == "blocked_recommendation_ood" or demo.get("status", "").startswith("blocked")
-    class_name = "blocked" if blocked else ("ok" if status == "passed" else "unknown")
-    model_test = metrics.get("mlp", {}).get("test", {})
-    baseline_test = metrics.get("baseline_train_mean", {}).get("test", {})
-    warnings = validation.get("compatibility", {}).get("data_checker_warning_count", "n/a")
+    validation = _read_json(ROOT / "ai_lab/final_validation.json")
+    ai_lab = _read_json(ROOT / "ai_lab/report.json")
+    metrics = _read_json(ROOT / "models/wide_mlp_metrics.json")
+    demo = _read_json(ROOT / "ai_lab/demo_report.json")
+    algorithm = demo.get("algorithm", {})
+    coverage = _read_json(ROOT / "ai_lab/test_coverage_report.json")
+    historical = _read_json(ROOT / "ai_lab/historical_seed_runs.json")
+
+    test_mae = metrics.get("mlp", {}).get("test", {}).get("mae")
+    validation_mae = metrics.get("mlp", {}).get("validation", {}).get("mae")
     tests = ai_lab.get("tests", {})
-    support = demo.get("out_of_support_features", [])
-    if not support:
-        support = demo.get("support", {}).get(
-            "fixed_context_out_of_support_features",
-            demo.get("reason", "Relatório de demonstração sem detalhes de suporte."),
+    compatibility = validation.get("compatibility", {})
+    provenance = validation.get("data_provenance", {})
+    split = compatibility.get("split_participant_counts", {})
+    test_count = int(coverage.get("participants_in_test_split", 0))
+    supported_count = int(coverage.get("supported_participants", 0))
+    reference_plan = demo.get("baseline_plan", [])
+    selected_plan = demo.get("recommended_plan", [])
+    reference_id = demo.get("baseline_source_training_participant_id", "—")
+    selected_id = demo.get("recommended_source_training_participant_id", "—")
+    minimum = validation.get(
+        "exhaustive_training_template_comparison", {}
+    ).get("minimum_predicted_d9_glucose_mg_dl")
+    history = demo.get("fitness_history", [])
+    history_chart = _line_chart_svg(history, float(minimum) if minimum is not None else None)
+    bar_values = []
+    if demo.get("baseline_prediction_mg_dl") is not None:
+        bar_values.append(("Referência", float(demo["baseline_prediction_mg_dl"])))
+    if demo.get("recommended_prediction_mg_dl") is not None:
+        bar_values.append(("Melhor plano", float(demo["recommended_prediction_mg_dl"])))
+    if minimum is not None:
+        bar_values.append(("Mínimo enumerado", float(minimum)))
+    prediction_chart = _bar_chart_svg(bar_values)
+    plan_table = _plan_table(reference_plan, selected_plan)
+    plan_cards = _plan_cards(reference_plan, selected_plan)
+    coverage_table = _coverage_table(coverage)
+    coverage_grid = _coverage_grid(coverage)
+
+    check_rows = []
+    for result in validation.get("checks", []):
+        name = CHECK_LABELS.get(
+            result.get("name", ""),
+            result.get("name", "Verificação").replace("_", " "),
         )
-    if isinstance(support, list):
-        support_text = ", ".join(support) if support else "nenhuma listada"
-    else:
-        support_text = str(support)
-    validation_rows = "".join(
-        "<li>"
-        f"{html.escape(result.get('name', 'check'))}: "
-        f"{'passou' if result.get('passed') else 'falhou'} "
-        f"(código {result.get('return_code')})"
-        "</li>"
-        for result in validation.get("checks", [])
-    ) or "<li>Validação final ainda não executada.</li>"
-    report_status = html.escape(str(ai_lab.get("status", "não executado")))
-    current_baseline = demo.get("baseline_prediction_mg_dl")
-    current_candidate = demo.get("recommended_prediction_mg_dl")
-    current_delta = demo.get("predicted_change_mg_dl")
-    coverage_rows = []
-    for participant in coverage.get("participants", []):
-        if participant["status"] == "supported":
-            reason = (
-                f"{participant['support_valid_training_templates']} trajetórias suportadas"
-            )
-        else:
-            reason = ", ".join(participant.get("out_of_support_features", []))
-            if not reason:
-                reason = participant.get("reason", "sem suporte")
-        coverage_rows.append(
-            "<tr>"
-            f"<td>{participant['participant_id']}</td>"
-            f"<td>{html.escape(participant['status'])}</td>"
-            f"<td>{_fmt(participant.get('baseline_prediction_mg_dl'))}</td>"
-            f"<td>{_fmt(participant.get('best_prediction_mg_dl'))}</td>"
-            f"<td>{_fmt(participant.get('predicted_difference_mg_dl'))}</td>"
-            f"<td>{html.escape(reason)}</td></tr>"
+        passed = bool(result.get("passed"))
+        check_rows.append(
+            f"<li><span>{_esc(name)}</span>"
+            f"<strong class='state-pill {'state-pill--ok' if passed else 'state-pill--error'}'>"
+            f"{'Verificado' if passed else 'Falhou'}</strong></li>"
         )
-    coverage_table = (
-        "<table><thead><tr><th>Participante</th><th>Status</th>"
-        "<th>Referência prevista</th><th>Melhor prevista</th>"
-        "<th>Diferença</th><th>Motivo/contagem</th></tr></thead><tbody>"
-        + "".join(coverage_rows)
-        + "</tbody></table>"
-        if coverage_rows else "<p>Relatório de cobertura ainda não disponível.</p>"
+    checks_html = (
+        "<ul class='check-list'>" + "".join(check_rows) + "</ul>"
+        if check_rows else "<p>As verificações ainda não foram executadas.</p>"
     )
+
+    split_text = "/".join(
+        str(split.get(key, "—")) for key in ("train", "valid", "test")
+    )
+    provenance_ok = provenance.get("passed") is True
+    provenance_badge = (
+        f"<span class='badge badge--ok'>{_badge_icon('ok')}Somente base CGMacros</span>"
+        if provenance_ok else
+        f"<span class='badge badge--warning'>{_badge_icon('ok')}Proveniência pendente</span>"
+    )
+    status_text = "Validação computacional concluída" if validation.get(
+        "execution_checks_passed"
+    ) else "Validação computacional pendente"
+    warning_text = (
+        f"Diferença prevista menor que o MAE de teste "
+        f"({_fmt(test_mae)}); não é efeito clínico nem causal."
+    )
+    generation_count = len(history)
+    reference_id_html = _esc(reference_id)
+    selected_id_html = _esc(selected_id)
+    exhaustive = validation.get("exhaustive_training_template_comparison", {})
+    candidate_count = exhaustive.get("candidate_templates_with_valid_prediction", "—")
+    pattern = _read_json(ROOT / "ai_lab/pattern_support_report.json")
+    feature_count = compatibility.get(
+        "expected_feature_count", metrics.get("features")
+    )
+    trajectory_count = pattern.get(
+        "support_diagnostics", {}
+    ).get("support_valid_template_count", pattern.get("support_valid_training_templates"))
+    pipeline_diagram = _pipeline_svg(provenance, feature_count, trajectory_count)
+    change_value = demo.get("predicted_change_mg_dl")
+    change_number = float(change_value) if change_value is not None else None
+    change_arrow = "↓" if change_number is not None and change_number < 0 else (
+        "↑" if change_number is not None and change_number > 0 else "→"
+    )
+    change_text = _signed(change_number, 2) if change_number is not None else "—"
+    warning_count = validation.get("compatibility", {}).get(
+        "data_checker_warning_count", "—"
+    )
+
     page = f"""<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CGMacros AI Lab — Painel local</title>
-<style>
-:root{{color-scheme:light;--ink:#17252a;--muted:#52656b;--blue:#126782;--bg:#f4f7f8;--line:#d6e0e3}}
-*{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}}
-header{{background:#103d4a;color:#fff;padding:1.6rem max(1rem,calc((100vw - 1100px)/2))}}
-main{{max-width:1100px;margin:1.5rem auto;padding:0 1rem}}h1{{margin:.1rem 0}}h2{{margin-top:0;font-size:1.2rem}}
-.status{{display:inline-block;padding:.25rem .7rem;border-radius:1rem;font-weight:700}}
-.blocked{{background:#ffe5cb;color:#752d00}}.ok{{background:#d7f1df;color:#15572c}}.unknown{{background:#e5e9ec;color:#33464c}}
-.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}}
-section{{background:#fff;border:1px solid var(--line);border-radius:.7rem;padding:1.15rem;margin-bottom:1rem}}
-.metric{{font-size:1.35rem;font-weight:700;color:var(--blue)}}.muted{{color:var(--muted)}}table{{width:100%;border-collapse:collapse;font-size:.92rem}}
-th,td{{padding:.5rem;text-align:left;border-bottom:1px solid var(--line)}}th{{background:#edf4f6}}
-code{{background:#edf1f2;padding:.1rem .25rem;border-radius:.2rem}}ul{{padding-left:1.2rem}}
-button,input,select{{font:inherit;padding:.45rem;margin:.25rem;border:1px solid var(--line);border-radius:.3rem}}
-button{{background:var(--blue);color:#fff;cursor:pointer}}button:disabled{{opacity:.55;cursor:wait}}
-canvas{{width:100%;max-width:100%;border:1px solid var(--line);background:#fff}}
-.controls{{display:flex;flex-wrap:wrap;gap:.5rem}}.controls label{{display:grid;gap:.1rem}}
-</style>
+<meta name="color-scheme" content="light dark">
+<title>GLUCOAI · CGMacros AI Lab</title>
+<link rel="stylesheet" href="/ai_lab/static/dashboard.css">
 </head>
 <body>
-<header><h1>CGMacros AI Lab</h1><p>Painel local de validação experimental</p>
-<span class="status {class_name}">Estado atual: {html.escape(status)}</span></header>
+<header class="site-header">
+  <div class="header-inner">
+    <div><p class="eyebrow">Projeto acadêmico</p>
+    <h1>GLUCOAI · CGMacros AI Lab</h1>
+    <p class="header-subtitle">Sistema experimental de recomendação baseado em dados observacionais.</p></div>
+    <span class="status-pill {'status-pill--ok' if validation.get('execution_checks_passed') else 'status-pill--warning'}">
+      {_esc(status_text)}</span>
+  </div>
+</header>
+<nav class="site-nav" aria-label="Navegação principal">
+  <div class="nav-inner">
+    <a href="#summary">Resumo</a><a href="#plan">Plano</a><a href="#charts">Gráficos</a>
+    <a href="#coverage">Cobertura</a><a href="#limits">Limitações</a>
+    <a href="#checks">Verificações</a><a href="#explorer">Explorar</a>
+  </div>
+</nav>
+<section class="pipeline-wrap" aria-label="Pipeline do sistema">
+  <div class="pipeline-inner"><h2 class="visually-hidden">Etapas do pipeline</h2>
+    {pipeline_diagram}
+  </div>
+</section>
 <main>
-<section><h2>1. Estado de execução</h2>
-<p>AI Lab: <strong>{report_status}</strong>; {tests.get('passed', 0)} aprovados, {tests.get('failed', 0)} reprovados, {tests.get('total', 0)} no total.</p>
-<p>Validação integrada: <strong>{'execuções e compatibilidade aprovadas' if validation.get('execution_checks_passed') else 'não aprovada ou não executada'}</strong>.
-Filtro computacional de suporte do candidato: <strong>{'passou' if demo.get('candidate_classification', {}).get('empirical_training_support') == 'valid' else 'não passou/não executado'}</strong>.
-Isso não representa aprovação clínica ou evidência de eficácia.</p>
-<ul>{validation_rows}</ul></section>
+<details class="card section-card summary-card" id="summary" open>
+  <summary><span class="section-number">01</span><span>Resumo</span></summary>
+  <div class="card-content">
+    <p class="project-question">Dado D1–D6, que comportamento em D7–D9 minimiza a glicose prevista em D9?</p>
+    <p class="demo-participant">Demonstração · participante {_fmt(demo.get('participant_id'), 0)}</p>
+    <div class="kpi-grid">
+      <article class="kpi-card kpi-card--reference">
+        <h3>Referência</h3>
+        <p class="kpi-value">{_fmt(demo.get('baseline_prediction_mg_dl'))}<span>mg/dL</span></p>
+        <p class="kpi-note">Trajetória de treino {reference_id_html}</p>
+      </article>
+      <article class="kpi-card kpi-card--best">
+        <h3>Melhor plano</h3>
+        <p class="kpi-value">{_fmt(demo.get('recommended_prediction_mg_dl'))}<span>mg/dL</span></p>
+        <p class="kpi-note">Trajetória de treino {selected_id_html}</p>
+      </article>
+      <article class="kpi-card kpi-card--delta">
+        <h3>Diferença prevista</h3>
+        <p class="kpi-value"><span class="kpi-arrow" aria-hidden="true">{change_arrow}</span>
+        {change_text}<span>mg/dL</span></p>
+        <p class="kpi-note">Melhor plano − referência</p>
+      </article>
+    </div>
+    <p class="caution">{_esc(warning_text)}</p>
+    <div class="badge-row">
+      {provenance_badge}
+      <span class="badge badge--neutral">{_badge_icon('split')}Split por participante {_esc(split_text)}</span>
+      <span class="badge badge--ok">{_badge_icon('tests')}{_fmt(tests.get('passed', 0), 0)} testes aprovados</span>
+      <span class="badge badge--warning">{_badge_icon('coverage')}Cobertura {supported_count}/{test_count}</span>
+    </div>
+  </div>
+</details>
 
-<section><h2>2. MLP wide</h2>
-<div class="grid"><div><p>Features: <span class="metric">{validation.get('compatibility', {}).get('expected_feature_count', metrics.get('features', 'n/a'))}</span></p>
-<p>Teste: MAE {_fmt(model_test.get('mae'))} mg/dL; RMSE {_fmt(model_test.get('rmse'))} mg/dL; R² {_fmt(model_test.get('r2'), 3)}.</p></div>
-<div><p>Baseline média treino: MAE {_fmt(baseline_test.get('mae'))} mg/dL.</p>
-<p>Teste foi usado para tuning: <strong>{metrics.get('test_used_for_tuning', 'desconhecido')}</strong>.</p></div></div>
-<p>Pré-processamento: calibração, imputação e interpolação prospectivas usando somente D1–D6.
-O clipping padronizado em ±5 não substitui o filtro de suporte.</p>
-<h3>MLP: observado versus previsto</h3>
-<p>Gráfico gerado com o split de teste salvo; esse conjunto não é usado na otimização genética.</p>
-<img src="/ai_lab/mlp_test_predictions.png" alt="Glicose observada versus prevista no teste"
-style="max-width:100%;height:auto" onerror="this.hidden=true"></section>
-
-<section><h2>3. Dados e integridade</h2>
-<p>Participantes wide: {html.escape(str(validation.get('compatibility', {}).get('split_participant_counts', {})))}.
-Splits por participante disjuntos: <strong>{validation.get('compatibility', {}).get('participant_splits_disjoint', 'não verificado')}</strong>.</p>
-<p>A matriz X reproduzida pelo pré-processador/clipping: <strong>{validation.get('compatibility', {}).get('stored_train_reproduced_by_preprocessor_and_clip', 'não verificado')}</strong>.
-Paridade da montagem wide com histórico e plano observado: <strong>{validation.get('compatibility', {}).get('wide_feature_construction_matches_preprocessing', 'não verificado')}</strong>.</p>
-<p>Avisos do verificador de dados: <strong>{warnings}</strong>. Veja os logs do relatório de validação para detalhes.</p></section>
-
-<section><h2>4. Cobertura dos participantes de teste</h2>
-<p>{coverage.get('supported_participants', 0)} de {coverage.get('participants_in_test_split', 0)}
-participantes suportados; bloqueios são mantidos sem relaxar o filtro OOD. A seleção usa somente D1–D6.</p>
-{coverage_table}
-<p>Enumeração exaustiva: {exhaustive.get('candidate_templates_with_valid_prediction', 'n/a')}
-trajetórias válidas; mínimo previsto {_fmt(exhaustive.get('minimum_predicted_d9_glucose_mg_dl'))} mg/dL
-(participante de treino {exhaustive.get('minimum_template_training_participant_id', 'n/a')}).
-O AG encontrou esse mínimo em {exhaustive.get('seeds_finding_exact_minimum', 'n/a')} de 5 seeds.</p>
+<section class="card limitations-card" id="limits" aria-labelledby="limits-title">
+  <div class="card-content">
+    <h2 id="limits-title">Limitações</h2>
+    <ul class="limits-list">
+      <li>Somente {test_count} participantes no teste.</li>
+      <li>MAE de validação {_fmt(validation_mae)} mg/dL versus {_fmt(test_mae)} mg/dL no teste.</li>
+      <li>Dados observacionais; previsões não mostram causalidade.</li>
+      <li>A referência é a trajetória de treino mais próxima, não um contrafactual.</li>
+      <li>O teste é reavaliado a cada revisão; não é um holdout puro.</li>
+      <li>O filtro min/max é conservador e univariado; não garante suporte de combinações.</li>
+    </ul>
+  </div>
 </section>
 
-<section><h2>5. Demonstração prospectiva atual</h2>
-<p>Status: <strong>{html.escape(str(demo.get('status', 'não executada')))}</strong>. Participante: {html.escape(str(demo.get('participant_id', 'n/a')))};
-histórico usado: {html.escape(str(demo.get('history_days_used', 'n/a')))}.</p>
-<p>Baseline previsto: {_fmt(current_baseline)} mg/dL; melhor candidato: {_fmt(current_candidate)} mg/dL; diferença prevista: {_fmt(current_delta)} mg/dL.</p>
-<p>{html.escape(str(demo.get('baseline_definition', 'Comparação ainda não disponível.')))}</p>
-<p>Trajetórias de treino: baseline {html.escape(str(demo.get('baseline_source_training_participant_id', 'n/a')))};
-selecionada {html.escape(str(demo.get('recommended_source_training_participant_id', 'n/a')))}.</p>
-<p>Resultados observados D7–D9 do participante usados na seleção:
-<strong>{'sim' if demo.get('test_future_outcomes_used_for_selection') else 'não'}</strong>.</p>
-<p>Features genéticas fora do suporte de treino: <code>{html.escape(support_text)}</code>.</p>
-<p class="muted">{html.escape(str(demo.get('interpretation', 'A ausência de recomendação válida é reportada, não contornada.')))}</p>
-<h3>Histórico D1–D6</h3>
-<label for="participant-select">Participante do split de teste:</label>
-<select id="participant-select"><option>Carregando participantes…</option></select>
-<button id="load-history" type="button">Carregar histórico D1–D6</button>
-<p id="history-status" class="muted">O histórico será carregado pelo servidor local.</p>
-<div class="grid">
-<div><h4>Glicose diária (mg/dL)</h4><canvas id="glucose-chart" width="640" height="250"></canvas></div>
-<div><h4>Calorias e carboidratos</h4><canvas id="behavior-chart" width="640" height="250"></canvas></div>
-</div>
-<div id="history-table"></div>
-<h3>Configuração da busca genética</h3>
-<div class="controls">
-<label>População <input id="population-size" type="number" min="2" max="100" value="30"></label>
-<label>Gerações <input id="generation-count" type="number" min="1" max="100" value="30"></label>
-<label>Taxa de crossover <input id="crossover-rate" type="number" min="0" max="1" step="0.05" value="0.8"></label>
-<label>Taxa de mutação <input id="mutation-rate" type="number" min="0" max="1" step="0.05" value="0.1"></label>
-<label>Seed <input id="run-seed" type="number" value="42"></label>
-</div>
-<button id="run-recommendation" type="button">Executar validação e recomendação</button>
-<p id="recommendation-status" role="status" aria-live="polite"></p>
-<div id="recommendation-result"></div>
-<canvas id="fitness-chart" width="900" height="300" hidden></canvas></section>
+<details class="card section-card" id="plan" open>
+  <summary><span class="section-number">02</span><span>Plano recomendado</span></summary>
+  <div class="card-content">
+    <p class="section-intro">Comparação dos totais por dia, em unidades dos dados de origem.</p>
+    <p class="plan-legend">Trajetória observada em participante do treino ({selected_id_html}), não é plano criado livremente.</p>
+    <div class="bar-legend"><span><i class="legend-box legend-box--reference"></i>Referência</span>
+      <span><i class="legend-box legend-box--selected"></i>Plano</span>
+      <span>Δ = plano − referência; verde indica valor menor e âmbar valor maior.</span></div>
+    {plan_cards}
+    <details class="full-table">
+      <summary>Ver tabela completa</summary>
+      {plan_table}
+    </details>
+    <p class="caution">As diferenças e previsões são estimativas do modelo; não são recomendações clínicas.</p>
+  </div>
+</details>
 
-<section><h2>6. Algoritmo genético e execuções históricas</h2>
-<p>O GA escolhe entre trajetórias D7–D9 completas observadas no conjunto de treino. Mantém o horário e as métricas de wearable do participante fixos; totais nutricionais são recalculados. Usa baseline inicial, torneio, crossover, mutação, elitismo e seed.</p>
-<p><strong>As linhas abaixo são históricas e invalidadas:</strong> 900/900 candidatos por execução extrapolaram ao menos um intervalo feature-wise do treino.</p>
-{_seed_table(historical.get('runs'))}
-<h3>Biblioteca de trajetórias dos participantes de treino</h3>
-<p>Status: <strong>{html.escape(str(pattern_experiment.get('status', 'não executada')))}</strong>.
-Planos dentro do suporte: {pattern_experiment.get('support_valid_training_templates', 'n/a')}/
-{pattern_experiment.get('training_template_count', 'n/a')}.</p>
-<p>Baseline de treino: {html.escape(str(pattern_experiment.get('baseline_source_training_participant_id', 'n/a')))};
-trajetória selecionada: {html.escape(str(pattern_experiment.get('recommended_source_training_participant_id', 'n/a')))}.</p>
-<p>{html.escape(str(pattern_experiment.get('interpretation', pattern_experiment.get('reason', 'Experimento ainda não executado.'))))}</p>
-<p class="muted">Os resultados numéricos históricos não são recomendações vigentes nem evidência clínica.</p></section>
+<details class="card section-card" id="charts" open>
+  <summary><span class="section-number">03</span><span>Gráficos</span></summary>
+  <div class="card-content chart-grid">
+    <article class="chart-card">
+      <h3>Convergência do algoritmo genético</h3>
+      <p class="muted">Histórico desta demonstração ({generation_count} gerações); valores do relatório da execução.</p>
+      {history_chart}
+    </article>
+    <article class="chart-card">
+      <h3>Previsões para D9</h3>
+      <p class="muted">Referência, melhor plano e mínimo da enumeração ({_fmt(minimum)} mg/dL; {candidate_count} trajetórias).</p>
+      {prediction_chart}
+    </article>
+  </div>
+</details>
 
-<section><h2>7. Limitações e interpretação</h2>
-<ul><li>A faixa min/max observada no treino é um filtro computacional conservador, não um limite clínico ou nutricional.</li>
-<li>Clipping em ±5 não transforma uma entrada extrapolada em observação representativa do treino.</li>
-<li>O modelo foi treinado com poucos participantes; o teste tem nove indivíduos.</li>
-<li>A demonstração individual não mede eficácia de intervenção. Diferenças previstas não demonstram efeito causal ou clínico.</li>
-<li>Se a entrada histórica estiver incompleta ou não houver plano de treino com suporte, a execução fica bloqueada em vez de emitir plano.</li>
-<li>O baseline é a trajetória de treino mais próxima no histórico e perfil disponíveis; não é a repetição do plano pessoal observado.</li></ul>
-<p>Execução: <code>{html.escape(str(validation.get('run_id', 'não executada')))}</code>;
-gerada em {html.escape(str(validation.get('generated_at_utc', 'n/a')))}.
-SHA-256 MLP: <code>{html.escape(str(validation.get('artifact_versions', {}).get('model_sha256', 'n/a')))}</code>.</p>
-<p class="muted">Painel local; nenhum serviço web externo ou biblioteca web é carregado.</p></section>
-</main></body></html>"""
-    page = page.replace(
-        "</body>",
-        '<script src="/ai_lab/static/dashboard.js"></script></body>',
-    )
-    OUTPUT.write_text(page)
+<details class="card section-card" id="coverage" open>
+  <summary><span class="section-number">04</span><span>Cobertura dos participantes de teste · {supported_count}/{test_count}</span></summary>
+  <div class="card-content">
+    <p class="section-intro">Cada participante é avaliado usando somente D1–D6. Bloqueios permanecem ativos; nenhum plano ou previsão é mostrado quando os valores ficam fora da faixa observada no treino (OOD).</p>
+    {coverage_grid}
+    <details class="full-table">
+      <summary>Ver tabela completa</summary>
+      {coverage_table}
+    </details>
+  </div>
+</details>
+
+<details class="card section-card historical-section">
+  <summary><span class="section-number">05</span><span>Execuções históricas invalidadas</span>
+  <span class="invalid-banner">INVALIDADO – não são resultados</span></summary>
+  <div class="card-content">
+    <p>As previsões abaixo vieram de execuções antigas fora da faixa dos dados de treino. Não representam resultados vigentes nem recomendações.</p>
+    {_historical_table(historical)}
+    <p class="muted">Trajetórias observadas analisadas: {_fmt(pattern.get('training_template_count', '—'), 0)}; com suporte: {_fmt(pattern.get('support_valid_training_templates', '—'), 0)}. Experimento descritivo, não recomendação.</p>
+  </div>
+</details>
+
+<details class="card section-card" id="checks">
+  <summary><span class="section-number">06</span><span>Verificações técnicas</span></summary>
+  <div class="card-content">
+    <p class="section-intro">Estado da execução: {_esc(status_text)}. Nenhum código de saída ausente é exibido como erro.</p>
+    {checks_html}
+    <p>Features da MLP: {_fmt(validation.get('compatibility', {}).get('expected_feature_count'), 0)}.
+    Teste usado para ajuste: {_fmt(metrics.get('test_used_for_tuning'))}.
+    Avisos do verificador de dados: {_fmt(warning_count, 0)}.</p>
+    <p>Teste AI Lab: {_fmt(tests.get('passed', 0), 0)} aprovados de {_fmt(tests.get('total', 0), 0)}.</p>
+  </div>
+</details>
+
+<details class="card section-card" id="hashes">
+  <summary><span class="section-number">07</span><span>Hashes e identificação da execução</span></summary>
+  <div class="card-content hash-grid">
+    <p><span>Execução integrada</span><code>{_esc(validation.get('run_id', '—'))}</code></p>
+    <p><span>Execução da demonstração</span><code>{_esc(demo.get('run_id', '—'))}</code></p>
+    <p><span>SHA-256 da MLP</span><code>{_esc(validation.get('artifact_versions', {}).get('model_sha256', '—'))}</code></p>
+    <p><span>SHA-256 do gráfico de convergência</span><code>{_esc(demo.get('fitness_plot_sha256', '—'))}</code></p>
+    <p><span>Gerado em</span><code>{_esc(validation.get('generated_at_utc', '—'))}</code></p>
+  </div>
+</details>
+
+<details class="card section-card explorer-section" id="explorer">
+  <summary><span class="section-number">08</span><span>Explorar histórico D1–D6 e executar a busca</span></summary>
+  <div class="card-content">
+    <p class="section-intro">A interface envia somente o histórico D1–D6 para a avaliação prospectiva. Nenhum resultado observado de D7–D9 é usado na seleção.</p>
+    <aside id="explorer-offline-notice" class="notice notice--offline" role="status" hidden>
+      <h3>Área disponível com o servidor local</h3>
+      <p>Esta área funciona com o servidor local ligado. Execute:
+      <code>PYTHONPATH=. .venv/bin/python -m ai_lab.web_app</code> e abra
+      <code>http://127.0.0.1:8765/</code>.</p>
+    </aside>
+    <div class="controls">
+      <label>Participante do teste<select id="participant-select"><option>Carregando…</option></select></label>
+      <button id="load-history" type="button" class="button button--secondary">Carregar histórico D1–D6</button>
+    </div>
+    <p id="history-status" class="muted" aria-live="polite">Aguardando servidor local.</p>
+    <div id="participant-support" aria-live="polite"></div>
+    <div class="history-grid">
+      <article><h3>Glicose média</h3><div id="glucose-chart" class="dynamic-chart" role="img" aria-label="Glicose média de D1 a D6"></div></article>
+      <article><h3>Calorias e carboidratos</h3><div id="behavior-chart" class="dynamic-chart" role="img" aria-label="Calorias e carboidratos de D1 a D6"></div></article>
+    </div>
+    <div id="history-table" class="table-scroll"></div>
+    <h3>Parâmetros da busca</h3>
+    <div class="controls controls--parameters">
+      <label>População<input id="population-size" type="number" min="2" max="100" value="{_esc(algorithm.get('population_size', ''))}"></label>
+      <label>Gerações<input id="generation-count" type="number" min="1" max="100" value="{_esc(algorithm.get('generations_limit', ''))}"></label>
+      <label>Taxa de cruzamento<input id="crossover-rate" type="number" min="0" max="1" step="0.05" value="{_esc(algorithm.get('crossover_rate', ''))}"></label>
+      <label>Taxa de mutação<input id="mutation-rate" type="number" min="0" max="1" step="0.05" value="{_esc(algorithm.get('mutation_rate', ''))}"></label>
+      <label>Semente<input id="run-seed" type="number" value="{_esc(algorithm.get('seed', ''))}"></label>
+    </div>
+    <button id="run-recommendation" type="button" class="button">Executar busca experimental</button>
+    <p id="recommendation-status" role="status" aria-live="polite"></p>
+    <div id="recommendation-result"></div>
+    <div id="fitness-chart" class="dynamic-chart" role="img" aria-label="Histórico de fitness do algoritmo genético" hidden></div>
+  </div>
+</details>
+
+<footer class="page-footer">
+  <p>Painel local, sem serviços externos ou dependências carregadas por CDN.</p>
+  <p>As previsões não demonstram eficácia, efeito causal ou benefício clínico.</p>
+</footer>
+</main>
+<script src="/ai_lab/static/dashboard.js" defer></script>
+</body></html>"""
+
+    OUTPUT.write_text(page, encoding="utf-8")
     return OUTPUT
 
 

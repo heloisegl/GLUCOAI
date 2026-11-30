@@ -52,6 +52,12 @@ def create_handler():
     participants = pd.read_csv(data_dir / "participants.csv")
     wide = pd.read_csv(data_dir / "dataset_wide.csv")
     splits = json.loads((data_dir / "splits.json").read_text())
+    coverage_report = json.loads(
+        (ROOT / "ai_lab/test_coverage_report.json").read_text(encoding="utf-8")
+    )
+    demo_report = json.loads(
+        (ROOT / "ai_lab/demo_report.json").read_text(encoding="utf-8")
+    )
     train_ids = {int(value) for value in splits["train"]}
     test_ids = {int(value) for value in splits["test"]}
     eligible_ids = set(
@@ -70,6 +76,7 @@ def create_handler():
             allowed = {
                 "/": ROOT / "ai_lab/dashboard.html",
                 "/ai_lab/dashboard.html": ROOT / "ai_lab/dashboard.html",
+                "/ai_lab/static/dashboard.css": ROOT / "ai_lab/static/dashboard.css",
                 "/ai_lab/static/dashboard.js": ROOT / "ai_lab/static/dashboard.js",
                 "/ai_lab/mlp_test_predictions.png": ROOT / "ai_lab/mlp_test_predictions.png",
             }
@@ -111,6 +118,16 @@ def create_handler():
                     "participants": [{"participant_id": value} for value in demo_ids],
                     "split": "test",
                     "history_days": [1, 2, 3, 4, 5, 6],
+                })
+                return
+            if parsed.path == "/api/coverage":
+                self._json(200, {
+                    "demo_participant_id": demo_report.get("participant_id"),
+                    "supported_participants": coverage_report.get("supported_participants", 0),
+                    "participants_in_test_split": coverage_report.get(
+                        "participants_in_test_split", 0
+                    ),
+                    "participants": coverage_report.get("participants", []),
                 })
                 return
             if parsed.path == "/api/history":

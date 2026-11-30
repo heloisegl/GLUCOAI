@@ -3,121 +3,548 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CGMacros AI Lab — Painel local</title>
-<style>
-:root{color-scheme:light;--ink:#17252a;--muted:#52656b;--blue:#126782;--bg:#f4f7f8;--line:#d6e0e3}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-header{background:#103d4a;color:#fff;padding:1.6rem max(1rem,calc((100vw - 1100px)/2))}
-main{max-width:1100px;margin:1.5rem auto;padding:0 1rem}h1{margin:.1rem 0}h2{margin-top:0;font-size:1.2rem}
-.status{display:inline-block;padding:.25rem .7rem;border-radius:1rem;font-weight:700}
-.blocked{background:#ffe5cb;color:#752d00}.ok{background:#d7f1df;color:#15572c}.unknown{background:#e5e9ec;color:#33464c}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem}
-section{background:#fff;border:1px solid var(--line);border-radius:.7rem;padding:1.15rem;margin-bottom:1rem}
-.metric{font-size:1.35rem;font-weight:700;color:var(--blue)}.muted{color:var(--muted)}table{width:100%;border-collapse:collapse;font-size:.92rem}
-th,td{padding:.5rem;text-align:left;border-bottom:1px solid var(--line)}th{background:#edf4f6}
-code{background:#edf1f2;padding:.1rem .25rem;border-radius:.2rem}ul{padding-left:1.2rem}
-button,input,select{font:inherit;padding:.45rem;margin:.25rem;border:1px solid var(--line);border-radius:.3rem}
-button{background:var(--blue);color:#fff;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
-canvas{width:100%;max-width:100%;border:1px solid var(--line);background:#fff}
-.controls{display:flex;flex-wrap:wrap;gap:.5rem}.controls label{display:grid;gap:.1rem}
-</style>
+<meta name="color-scheme" content="light dark">
+<title>GLUCOAI · CGMacros AI Lab</title>
+<link rel="stylesheet" href="/ai_lab/static/dashboard.css">
 </head>
 <body>
-<header><h1>CGMacros AI Lab</h1><p>Painel local de validação experimental</p>
-<span class="status ok">Estado atual: passed</span></header>
+<header class="site-header">
+  <div class="header-inner">
+    <div><p class="eyebrow">Projeto acadêmico</p>
+    <h1>GLUCOAI · CGMacros AI Lab</h1>
+    <p class="header-subtitle">Sistema experimental de recomendação baseado em dados observacionais.</p></div>
+    <span class="status-pill status-pill--ok">
+      Validação computacional concluída</span>
+  </div>
+</header>
+<nav class="site-nav" aria-label="Navegação principal">
+  <div class="nav-inner">
+    <a href="#summary">Resumo</a><a href="#plan">Plano</a><a href="#charts">Gráficos</a>
+    <a href="#coverage">Cobertura</a><a href="#limits">Limitações</a>
+    <a href="#checks">Verificações</a><a href="#explorer">Explorar</a>
+  </div>
+</nav>
+<section class="pipeline-wrap" aria-label="Pipeline do sistema">
+  <div class="pipeline-inner"><h2 class="visually-hidden">Etapas do pipeline</h2>
+    <svg class="pipeline-svg pipeline-svg--desktop" viewBox="0 0 1080 152"
+role="img" aria-label="Fluxo: dados CGMacros, rede neural MLP, algoritmo genético e previsão">
+<defs><marker id="pipeline-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="4"
+orient="auto"><path d="M0,0 L8,4 L0,8 Z" class="pipeline-arrowhead"/></marker></defs>
+<g class="pipeline-node"><rect x="0" y="20" width="240" height="112" rx="16"/><text class="pipeline-title" x="123" y="66" text-anchor="middle">Dados CGMacros</text><text class="pipeline-detail" x="123" y="94" text-anchor="middle">45 participantes; 43 elegíveis</text></g><g class="pipeline-node"><rect x="280" y="20" width="240" height="112" rx="16"/><text class="pipeline-title" x="403" y="66" text-anchor="middle">Rede neural MLP</text><text class="pipeline-detail" x="403" y="94" text-anchor="middle">148 variáveis</text></g><g class="pipeline-node"><rect x="560" y="20" width="240" height="112" rx="16"/><text class="pipeline-title" x="683" y="66" text-anchor="middle">Algoritmo genético</text><text class="pipeline-detail" x="683" y="94" text-anchor="middle">23 trajetórias</text></g><g class="pipeline-node"><rect x="840" y="20" width="240" height="112" rx="16"/><text class="pipeline-title" x="963" y="66" text-anchor="middle">Plano D7–D9</text><text class="pipeline-detail" x="963" y="94" text-anchor="middle">Previsão para D9</text></g><path class="pipeline-arrow" marker-end="url(#pipeline-arrowhead)" d="M 246 76 H 270"/><path class="pipeline-arrow" marker-end="url(#pipeline-arrowhead)" d="M 526 76 H 550"/><path class="pipeline-arrow" marker-end="url(#pipeline-arrowhead)" d="M 806 76 H 830"/>
+</svg><svg class="pipeline-svg pipeline-svg--mobile" viewBox="0 0 380 544"
+role="img" aria-label="Fluxo vertical: dados CGMacros, rede neural MLP, algoritmo genético e previsão">
+<defs><marker id="pipeline-arrowhead-mobile" markerWidth="8" markerHeight="8" refX="4" refY="6"
+orient="auto"><path d="M0,0 L4,8 L8,0 Z" class="pipeline-arrowhead"/></marker></defs>
+<g class="pipeline-node"><rect x="22" y="16" width="336" height="104" rx="16"/><text class="pipeline-title" x="190" y="60" text-anchor="middle">Dados CGMacros</text><text class="pipeline-detail" x="190" y="88" text-anchor="middle">45 participantes; 43 elegíveis</text></g><g class="pipeline-node"><rect x="22" y="148" width="336" height="104" rx="16"/><text class="pipeline-title" x="190" y="192" text-anchor="middle">Rede neural MLP</text><text class="pipeline-detail" x="190" y="220" text-anchor="middle">148 variáveis</text></g><g class="pipeline-node"><rect x="22" y="280" width="336" height="104" rx="16"/><text class="pipeline-title" x="190" y="324" text-anchor="middle">Algoritmo genético</text><text class="pipeline-detail" x="190" y="352" text-anchor="middle">23 trajetórias</text></g><g class="pipeline-node"><rect x="22" y="412" width="336" height="104" rx="16"/><text class="pipeline-title" x="190" y="456" text-anchor="middle">Plano D7–D9</text><text class="pipeline-detail" x="190" y="484" text-anchor="middle">Previsão para D9</text></g><path class="pipeline-arrow pipeline-arrow--vertical" marker-end="url(#pipeline-arrowhead-mobile)" d="M 190 122 V 140"/><path class="pipeline-arrow pipeline-arrow--vertical" marker-end="url(#pipeline-arrowhead-mobile)" d="M 190 254 V 272"/><path class="pipeline-arrow pipeline-arrow--vertical" marker-end="url(#pipeline-arrowhead-mobile)" d="M 190 386 V 404"/>
+</svg>
+  </div>
+</section>
 <main>
-<section><h2>1. Estado de execução</h2>
-<p>AI Lab: <strong>passed</strong>; 30 aprovados, 0 reprovados, 30 no total.</p>
-<p>Validação integrada: <strong>execuções e compatibilidade aprovadas</strong>.
-Filtro computacional de suporte do candidato: <strong>passou</strong>.
-Isso não representa aprovação clínica ou evidência de eficácia.</p>
-<ul><li>training_donor_pattern_experiment: passou (código 0)</li><li>canonical_CGMacros_data_provenance: passou (código None)</li><li>held_out_test_participant_coverage: passou (código None)</li><li>exhaustive_training_template_comparison: passou (código None)</li><li>ai_lab_tests: passou (código 0)</li><li>model_sanity_tests: passou (código 0)</li><li>processed_data_checker: passou (código 0)</li></ul></section>
+<details class="card section-card summary-card" id="summary" open>
+  <summary><span class="section-number">01</span><span>Resumo</span></summary>
+  <div class="card-content">
+    <p class="project-question">Dado D1–D6, que comportamento em D7–D9 minimiza a glicose prevista em D9?</p>
+    <p class="demo-participant">Demonstração · participante 19</p>
+    <div class="kpi-grid">
+      <article class="kpi-card kpi-card--reference">
+        <h3>Referência</h3>
+        <p class="kpi-value">117,73<span>mg/dL</span></p>
+        <p class="kpi-note">Trajetória de treino 13</p>
+      </article>
+      <article class="kpi-card kpi-card--best">
+        <h3>Melhor plano</h3>
+        <p class="kpi-value">107,10<span>mg/dL</span></p>
+        <p class="kpi-note">Trajetória de treino 15</p>
+      </article>
+      <article class="kpi-card kpi-card--delta">
+        <h3>Diferença prevista</h3>
+        <p class="kpi-value"><span class="kpi-arrow" aria-hidden="true">↓</span>
+        −10,63<span>mg/dL</span></p>
+        <p class="kpi-note">Melhor plano − referência</p>
+      </article>
+    </div>
+    <p class="caution">Diferença prevista menor que o MAE de teste (16,64); não é efeito clínico nem causal.</p>
+    <div class="badge-row">
+      <span class='badge badge--ok'><svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></g></svg>Somente base CGMacros</span>
+      <span class="badge badge--neutral"><svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 7h14M5 17h14"/></g></svg>Split por participante 25/9/9</span>
+      <span class="badge badge--ok"><svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></g></svg>30 testes aprovados</span>
+      <span class="badge badge--warning"><svg class="badge-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></svg>Cobertura 1/9</span>
+    </div>
+  </div>
+</details>
 
-<section><h2>2. MLP wide</h2>
-<div class="grid"><div><p>Features: <span class="metric">148</span></p>
-<p>Teste: MAE 16.64 mg/dL; RMSE 20.90 mg/dL; R² 0.559.</p></div>
-<div><p>Baseline média treino: MAE 28.73 mg/dL.</p>
-<p>Teste foi usado para tuning: <strong>False</strong>.</p></div></div>
-<p>Pré-processamento: calibração, imputação e interpolação prospectivas usando somente D1–D6.
-O clipping padronizado em ±5 não substitui o filtro de suporte.</p>
-<h3>MLP: observado versus previsto</h3>
-<p>Gráfico gerado com o split de teste salvo; esse conjunto não é usado na otimização genética.</p>
-<img src="/ai_lab/mlp_test_predictions.png" alt="Glicose observada versus prevista no teste"
-style="max-width:100%;height:auto" onerror="this.hidden=true"></section>
-
-<section><h2>3. Dados e integridade</h2>
-<p>Participantes wide: {&#x27;train&#x27;: 25, &#x27;valid&#x27;: 9, &#x27;test&#x27;: 9}.
-Splits por participante disjuntos: <strong>True</strong>.</p>
-<p>A matriz X reproduzida pelo pré-processador/clipping: <strong>True</strong>.
-Paridade da montagem wide com histórico e plano observado: <strong>True</strong>.</p>
-<p>Avisos do verificador de dados: <strong>3</strong>. Veja os logs do relatório de validação para detalhes.</p></section>
-
-<section><h2>4. Cobertura dos participantes de teste</h2>
-<p>1 de 9
-participantes suportados; bloqueios são mantidos sem relaxar o filtro OOD. A seleção usa somente D1–D6.</p>
-<table><thead><tr><th>Participante</th><th>Status</th><th>Referência prevista</th><th>Melhor prevista</th><th>Diferença</th><th>Motivo/contagem</th></tr></thead><tbody><tr><td>6</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>hist_hr_mean</td></tr><tr><td>10</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>d7_breakfast_hour</td></tr><tr><td>19</td><td>supported</td><td>117.73</td><td>107.10</td><td>-10.63</td><td>23 trajetórias suportadas</td></tr><tr><td>22</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>age, bmi, hdl, triglycerides, vldl, weight_lb</td></tr><tr><td>30</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>chol_hdl_ratio, hist_breakfast_calories, hist_breakfast_carbs, hist_breakfast_fat, hist_gl_std</td></tr><tr><td>32</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>dinner_hour</td></tr><tr><td>39</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>d3_gl_mean, hist_gl_std</td></tr><tr><td>45</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>homa_ir, insulin</td></tr><tr><td>46</td><td>blocked</td><td>não disponível</td><td>não disponível</td><td>não disponível</td><td>cholesterol, d6_gl_mean, hist_gl_std, ldl, non_hdl</td></tr></tbody></table>
-<p>Enumeração exaustiva: 23
-trajetórias válidas; mínimo previsto 105.20 mg/dL
-(participante de treino 12).
-O AG encontrou esse mínimo em 4 de 5 seeds.</p>
+<section class="card limitations-card" id="limits" aria-labelledby="limits-title">
+  <div class="card-content">
+    <h2 id="limits-title">Limitações</h2>
+    <ul class="limits-list">
+      <li>Somente 9 participantes no teste.</li>
+      <li>MAE de validação 4,60 mg/dL versus 16,64 mg/dL no teste.</li>
+      <li>Dados observacionais; previsões não mostram causalidade.</li>
+      <li>A referência é a trajetória de treino mais próxima, não um contrafactual.</li>
+      <li>O teste é reavaliado a cada revisão; não é um holdout puro.</li>
+      <li>O filtro min/max é conservador e univariado; não garante suporte de combinações.</li>
+    </ul>
+  </div>
 </section>
 
-<section><h2>5. Demonstração prospectiva atual</h2>
-<p>Status: <strong>completed</strong>. Participante: 19;
-histórico usado: [1, 2, 3, 4, 5, 6].</p>
-<p>Baseline previsto: 117.73 mg/dL; melhor candidato: 107.10 mg/dL; diferença prevista: -10.63 mg/dL.</p>
-<p>Nearest support-valid training trajectory by standardized D1-D6 history and available bio-profile; not the participant&#x27;s observed personal baseline.</p>
-<p>Trajetórias de treino: baseline 13;
-selecionada 15.</p>
-<p>Resultados observados D7–D9 do participante usados na seleção:
-<strong>não</strong>.</p>
-<p>Features genéticas fora do suporte de treino: <code>nenhuma listada</code>.</p>
-<p class="muted">A ausência de recomendação válida é reportada, não contornada.</p>
-<h3>Histórico D1–D6</h3>
-<label for="participant-select">Participante do split de teste:</label>
-<select id="participant-select"><option>Carregando participantes…</option></select>
-<button id="load-history" type="button">Carregar histórico D1–D6</button>
-<p id="history-status" class="muted">O histórico será carregado pelo servidor local.</p>
-<div class="grid">
-<div><h4>Glicose diária (mg/dL)</h4><canvas id="glucose-chart" width="640" height="250"></canvas></div>
-<div><h4>Calorias e carboidratos</h4><canvas id="behavior-chart" width="640" height="250"></canvas></div>
-</div>
-<div id="history-table"></div>
-<h3>Configuração da busca genética</h3>
-<div class="controls">
-<label>População <input id="population-size" type="number" min="2" max="100" value="30"></label>
-<label>Gerações <input id="generation-count" type="number" min="1" max="100" value="30"></label>
-<label>Taxa de crossover <input id="crossover-rate" type="number" min="0" max="1" step="0.05" value="0.8"></label>
-<label>Taxa de mutação <input id="mutation-rate" type="number" min="0" max="1" step="0.05" value="0.1"></label>
-<label>Seed <input id="run-seed" type="number" value="42"></label>
-</div>
-<button id="run-recommendation" type="button">Executar validação e recomendação</button>
-<p id="recommendation-status" role="status" aria-live="polite"></p>
-<div id="recommendation-result"></div>
-<canvas id="fitness-chart" width="900" height="300" hidden></canvas></section>
+<details class="card section-card" id="plan" open>
+  <summary><span class="section-number">02</span><span>Plano recomendado</span></summary>
+  <div class="card-content">
+    <p class="section-intro">Comparação dos totais por dia, em unidades dos dados de origem.</p>
+    <p class="plan-legend">Trajetória observada em participante do treino (15), não é plano criado livremente.</p>
+    <div class="bar-legend"><span><i class="legend-box legend-box--reference"></i>Referência</span>
+      <span><i class="legend-box legend-box--selected"></i>Plano</span>
+      <span>Δ = plano − referência; verde indica valor menor e âmbar valor maior.</span></div>
+    <div class="plan-day-grid"><article class="plan-day-card"><h3>D7</h3><div class="plan-metric">
+<div class="plan-metric-heading"><span>Calorias (kcal)</span>
+<span class="metric-delta metric-delta--lower">Δ −353</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 1971">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>1971</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 1618">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:82.09%"></i></span>
+<strong>1618</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Carboidratos (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −63,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 183,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>183,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 120,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:65.57%"></i></span>
+<strong>120,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Proteína (g)</span>
+<span class="metric-delta metric-delta--higher">Δ +11,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 154,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:93.33%"></i></span>
+<strong>154,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 165,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>165,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Gordura (g)</span>
+<span class="metric-delta metric-delta--equal">Δ 0,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 34,5">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>34,5</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 34,5">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>34,5</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Fibra (g)</span>
+<span class="metric-delta metric-delta--higher">Δ +1,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 13,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:92.86%"></i></span>
+<strong>13,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 14,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>14,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Refeições</span>
+<span class="metric-delta metric-delta--equal">Δ 0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 5">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>5</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 5">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>5</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Lanches</span>
+<span class="metric-delta metric-delta--equal">Δ 0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 2">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>2</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 2">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>2</strong></div>
+</div></article><article class="plan-day-card"><h3>D8</h3><div class="plan-metric">
+<div class="plan-metric-heading"><span>Calorias (kcal)</span>
+<span class="metric-delta metric-delta--lower">Δ −353</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 2756">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>2756</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 2403">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:87.19%"></i></span>
+<strong>2403</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Carboidratos (g)</span>
+<span class="metric-delta metric-delta--higher">Δ +30,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 297,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:90.83%"></i></span>
+<strong>297,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 327,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>327,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Proteína (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −87,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 146,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>146,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 59,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:40.41%"></i></span>
+<strong>59,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Gordura (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −27,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 124,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>124,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 97,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:78.23%"></i></span>
+<strong>97,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Fibra (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −15,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 31,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>31,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 16,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:51.61%"></i></span>
+<strong>16,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Refeições</span>
+<span class="metric-delta metric-delta--higher">Δ +5</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 4">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:44.44%"></i></span>
+<strong>4</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 9">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>9</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Lanches</span>
+<span class="metric-delta metric-delta--higher">Δ +5</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 1">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:16.67%"></i></span>
+<strong>1</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 6">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>6</strong></div>
+</div></article><article class="plan-day-card"><h3>D9</h3><div class="plan-metric">
+<div class="plan-metric-heading"><span>Calorias (kcal)</span>
+<span class="metric-delta metric-delta--lower">Δ −1008</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 2670">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>2670</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 1662">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:62.25%"></i></span>
+<strong>1662</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Carboidratos (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −98,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 294,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>294,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 196,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:66.67%"></i></span>
+<strong>196,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Proteína (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −59,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 159,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>159,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 100,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:62.89%"></i></span>
+<strong>100,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Gordura (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −44,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 95,5">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>95,5</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 51,5">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:53.93%"></i></span>
+<strong>51,5</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Fibra (g)</span>
+<span class="metric-delta metric-delta--lower">Δ −5,0</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 11,0">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>11,0</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 6,0">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:54.55%"></i></span>
+<strong>6,0</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Refeições</span>
+<span class="metric-delta metric-delta--higher">Δ +1</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 4">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:80.00%"></i></span>
+<strong>4</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 5">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>5</strong></div>
+</div><div class="plan-metric">
+<div class="plan-metric-heading"><span>Lanches</span>
+<span class="metric-delta metric-delta--higher">Δ +1</span></div>
+<div class="comparison-bar comparison-bar--reference" role="img"
+aria-label="Referência: 1">
+<span class="comparison-bar-label">Ref.</span>
+<span class="comparison-bar-track"><i style="width:50.00%"></i></span>
+<strong>1</strong></div>
+<div class="comparison-bar comparison-bar--selected" role="img"
+aria-label="Plano: 2">
+<span class="comparison-bar-label">Plano</span>
+<span class="comparison-bar-track"><i style="width:100.00%"></i></span>
+<strong>2</strong></div>
+</div></article></div>
+    <details class="full-table">
+      <summary>Ver tabela completa</summary>
+      <div class='table-scroll'><table class='plan-table'><thead><tr><th>Dia</th><th>Calorias (kcal)</th><th>Carboidratos (g)</th><th>Proteína (g)</th><th>Gordura (g)</th><th>Fibra (g)</th><th>Refeições</th><th>Lanches</th></tr></thead><tbody><tr><th scope='row'>D7</th><td data-label='Calorias (kcal)'><div class="plan-values"><span>Ref. <strong>1971</strong></span><span>Plano <strong>1618</strong></span><span class="difference">Δ −353</span></div></td><td data-label='Carboidratos (g)'><div class="plan-values"><span>Ref. <strong>183,0</strong></span><span>Plano <strong>120,0</strong></span><span class="difference">Δ −63,0</span></div></td><td data-label='Proteína (g)'><div class="plan-values"><span>Ref. <strong>154,0</strong></span><span>Plano <strong>165,0</strong></span><span class="difference">Δ +11,0</span></div></td><td data-label='Gordura (g)'><div class="plan-values"><span>Ref. <strong>34,5</strong></span><span>Plano <strong>34,5</strong></span><span class="difference">Δ 0,0</span></div></td><td data-label='Fibra (g)'><div class="plan-values"><span>Ref. <strong>13,0</strong></span><span>Plano <strong>14,0</strong></span><span class="difference">Δ +1,0</span></div></td><td data-label='Refeições'><div class="plan-values"><span>Ref. <strong>5</strong></span><span>Plano <strong>5</strong></span><span class="difference">Δ 0</span></div></td><td data-label='Lanches'><div class="plan-values"><span>Ref. <strong>2</strong></span><span>Plano <strong>2</strong></span><span class="difference">Δ 0</span></div></td></tr><tr><th scope='row'>D8</th><td data-label='Calorias (kcal)'><div class="plan-values"><span>Ref. <strong>2756</strong></span><span>Plano <strong>2403</strong></span><span class="difference">Δ −353</span></div></td><td data-label='Carboidratos (g)'><div class="plan-values"><span>Ref. <strong>297,0</strong></span><span>Plano <strong>327,0</strong></span><span class="difference">Δ +30,0</span></div></td><td data-label='Proteína (g)'><div class="plan-values"><span>Ref. <strong>146,0</strong></span><span>Plano <strong>59,0</strong></span><span class="difference">Δ −87,0</span></div></td><td data-label='Gordura (g)'><div class="plan-values"><span>Ref. <strong>124,0</strong></span><span>Plano <strong>97,0</strong></span><span class="difference">Δ −27,0</span></div></td><td data-label='Fibra (g)'><div class="plan-values"><span>Ref. <strong>31,0</strong></span><span>Plano <strong>16,0</strong></span><span class="difference">Δ −15,0</span></div></td><td data-label='Refeições'><div class="plan-values"><span>Ref. <strong>4</strong></span><span>Plano <strong>9</strong></span><span class="difference">Δ +5</span></div></td><td data-label='Lanches'><div class="plan-values"><span>Ref. <strong>1</strong></span><span>Plano <strong>6</strong></span><span class="difference">Δ +5</span></div></td></tr><tr><th scope='row'>D9</th><td data-label='Calorias (kcal)'><div class="plan-values"><span>Ref. <strong>2670</strong></span><span>Plano <strong>1662</strong></span><span class="difference">Δ −1008</span></div></td><td data-label='Carboidratos (g)'><div class="plan-values"><span>Ref. <strong>294,0</strong></span><span>Plano <strong>196,0</strong></span><span class="difference">Δ −98,0</span></div></td><td data-label='Proteína (g)'><div class="plan-values"><span>Ref. <strong>159,0</strong></span><span>Plano <strong>100,0</strong></span><span class="difference">Δ −59,0</span></div></td><td data-label='Gordura (g)'><div class="plan-values"><span>Ref. <strong>95,5</strong></span><span>Plano <strong>51,5</strong></span><span class="difference">Δ −44,0</span></div></td><td data-label='Fibra (g)'><div class="plan-values"><span>Ref. <strong>11,0</strong></span><span>Plano <strong>6,0</strong></span><span class="difference">Δ −5,0</span></div></td><td data-label='Refeições'><div class="plan-values"><span>Ref. <strong>4</strong></span><span>Plano <strong>5</strong></span><span class="difference">Δ +1</span></div></td><td data-label='Lanches'><div class="plan-values"><span>Ref. <strong>1</strong></span><span>Plano <strong>2</strong></span><span class="difference">Δ +1</span></div></td></tr></tbody></table></div>
+    </details>
+    <p class="caution">As diferenças e previsões são estimativas do modelo; não são recomendações clínicas.</p>
+  </div>
+</details>
 
-<section><h2>6. Algoritmo genético e execuções históricas</h2>
-<p>O GA escolhe entre trajetórias D7–D9 completas observadas no conjunto de treino. Mantém o horário e as métricas de wearable do participante fixos; totais nutricionais são recalculados. Usa baseline inicial, torneio, crossover, mutação, elitismo e seed.</p>
-<p><strong>As linhas abaixo são históricas e invalidadas:</strong> 900/900 candidatos por execução extrapolaram ao menos um intervalo feature-wise do treino.</p>
-<table><thead><tr><th>Seed</th><th>Baseline (mg/dL)</th><th>Melhor candidato histórico (mg/dL)</th><th>Diferença prevista</th><th>Suporte empírico</th></tr></thead><tbody><tr><td>7</td><td>105.49</td><td>85.17</td><td>-20.32</td><td>900/900 fora do suporte</td></tr><tr><td>17</td><td>105.49</td><td>81.46</td><td>-24.04</td><td>900/900 fora do suporte</td></tr><tr><td>42</td><td>105.49</td><td>80.56</td><td>-24.93</td><td>900/900 fora do suporte</td></tr><tr><td>73</td><td>105.49</td><td>85.63</td><td>-19.86</td><td>900/900 fora do suporte</td></tr><tr><td>101</td><td>105.49</td><td>83.07</td><td>-22.42</td><td>900/900 fora do suporte</td></tr><tr><td>42</td><td colspan='4'>Repetição: True — dados históricos também invalidados por OOD</td></tr></tbody></table>
-<h3>Biblioteca de trajetórias dos participantes de treino</h3>
-<p>Status: <strong>supported_training_template_experiment</strong>.
-Planos dentro do suporte: 23/
-23.</p>
-<p>Baseline de treino: 13;
-trajetória selecionada: 15.</p>
-<p>Model-based estimates from a training-only behavior library; not a personal intervention, causal effect, or clinical benefit.</p>
-<p class="muted">Os resultados numéricos históricos não são recomendações vigentes nem evidência clínica.</p></section>
+<details class="card section-card" id="charts" open>
+  <summary><span class="section-number">03</span><span>Gráficos</span></summary>
+  <div class="card-content chart-grid">
+    <article class="chart-card">
+      <h3>Convergência do algoritmo genético</h3>
+      <p class="muted">Histórico desta demonstração (17 gerações); valores do relatório da execução.</p>
+      <figure class="chart-figure">
+<svg class="chart-svg" viewBox="0 0 900 360" role="img"
+aria-label="Convergência do algoritmo genético por geração">
+<title>Convergência do algoritmo genético</title>
+<line class="grid-line" x1="82" y1="38.0" x2="872" y2="38.0"/><text class="axis-tick" x="72" y="42.0" text-anchor="end">121,0</text><line class="grid-line" x1="82" y1="100.5" x2="872" y2="100.5"/><text class="axis-tick" x="72" y="104.5" text-anchor="end">116,6</text><line class="grid-line" x1="82" y1="163.0" x2="872" y2="163.0"/><text class="axis-tick" x="72" y="167.0" text-anchor="end">112,2</text><line class="grid-line" x1="82" y1="225.5" x2="872" y2="225.5"/><text class="axis-tick" x="72" y="229.5" text-anchor="end">107,9</text><line class="grid-line" x1="82" y1="288.0" x2="872" y2="288.0"/><text class="axis-tick" x="72" y="292.0" text-anchor="end">103,5</text>
+<line class="axis-line" x1="82" y1="38" x2="82" y2="288"/>
+<line class="axis-line" x1="82" y1="288" x2="872" y2="288"/>
+<line class="chart-minimum" x1="82" y1="263.8" x2="872" y2="263.8"/><text class="chart-minimum-label" x="868" y="256.8" text-anchor="end">Mínimo enumerado 105,20 mg/dL</text><path class="chart-line chart-line--best" d="M 82.0 132.0 L 131.4 132.0 L 180.8 132.0 L 230.1 132.0 L 279.5 132.0 L 328.9 132.0 L 378.2 236.6 L 427.6 236.6 L 477.0 236.6 L 526.4 236.6 L 575.8 236.6 L 625.1 236.6 L 674.5 236.6 L 723.9 236.6 L 773.2 236.6 L 822.6 236.6 L 872.0 236.6"/><path class="chart-line chart-line--mean" d="M 82.0 62.2 L 131.4 100.4 L 180.8 125.2 L 230.1 131.9 L 279.5 124.7 L 328.9 122.6 L 378.2 135.4 L 427.6 139.8 L 477.0 171.3 L 526.4 215.1 L 575.8 233.1 L 625.1 206.6 L 674.5 236.6 L 723.9 236.6 L 773.2 236.6 L 822.6 215.7 L 872.0 222.8"/><circle class="chart-point chart-line--best" cx="82.0" cy="132.0" r="3.5"/><circle class="chart-point chart-line--best" cx="131.4" cy="132.0" r="3.5"/><circle class="chart-point chart-line--best" cx="180.8" cy="132.0" r="3.5"/><circle class="chart-point chart-line--best" cx="230.1" cy="132.0" r="3.5"/><circle class="chart-point chart-line--best" cx="279.5" cy="132.0" r="3.5"/><circle class="chart-point chart-line--best" cx="328.9" cy="132.0" r="3.5"/><circle class="chart-point chart-line--best" cx="378.2" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="427.6" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="477.0" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="526.4" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="575.8" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="625.1" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="674.5" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="723.9" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="773.2" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="822.6" cy="236.6" r="3.5"/><circle class="chart-point chart-line--best" cx="872.0" cy="236.6" r="3.5"/><circle class="chart-point chart-line--mean" cx="82.0" cy="62.2" r="3.5"/><circle class="chart-point chart-line--mean" cx="131.4" cy="100.4" r="3.5"/><circle class="chart-point chart-line--mean" cx="180.8" cy="125.2" r="3.5"/><circle class="chart-point chart-line--mean" cx="230.1" cy="131.9" r="3.5"/><circle class="chart-point chart-line--mean" cx="279.5" cy="124.7" r="3.5"/><circle class="chart-point chart-line--mean" cx="328.9" cy="122.6" r="3.5"/><circle class="chart-point chart-line--mean" cx="378.2" cy="135.4" r="3.5"/><circle class="chart-point chart-line--mean" cx="427.6" cy="139.8" r="3.5"/><circle class="chart-point chart-line--mean" cx="477.0" cy="171.3" r="3.5"/><circle class="chart-point chart-line--mean" cx="526.4" cy="215.1" r="3.5"/><circle class="chart-point chart-line--mean" cx="575.8" cy="233.1" r="3.5"/><circle class="chart-point chart-line--mean" cx="625.1" cy="206.6" r="3.5"/><circle class="chart-point chart-line--mean" cx="674.5" cy="236.6" r="3.5"/><circle class="chart-point chart-line--mean" cx="723.9" cy="236.6" r="3.5"/><circle class="chart-point chart-line--mean" cx="773.2" cy="236.6" r="3.5"/><circle class="chart-point chart-line--mean" cx="822.6" cy="215.7" r="3.5"/><circle class="chart-point chart-line--mean" cx="872.0" cy="222.8" r="3.5"/><text class="axis-tick" x="82.0" y="312" text-anchor="middle">0</text><text class="axis-tick" x="477.0" y="312" text-anchor="middle">8</text><text class="axis-tick" x="872.0" y="312" text-anchor="middle">16</text>
+<text class="axis-title" transform="translate(25 163.0) rotate(-90)"
+text-anchor="middle">Glicose prevista no D9 (mg/dL)</text>
+<text class="axis-title" x="477.0" y="348"
+text-anchor="middle">Geração</text>
+</svg><figcaption class="chart-legend"><span class="legend-item"><i class="legend-swatch chart-line--best"></i>Melhor previsão</span><span class="legend-item"><i class="legend-swatch chart-line--mean"></i>Média da população</span><span class="legend-item"><i class="legend-swatch legend-swatch--minimum"></i>Mínimo da enumeração</span></figcaption></figure>
+    </article>
+    <article class="chart-card">
+      <h3>Previsões para D9</h3>
+      <p class="muted">Referência, melhor plano e mínimo da enumeração (105,20 mg/dL; 23 trajetórias).</p>
+      <figure class="chart-figure">
+<svg class="chart-svg chart-svg--bars" viewBox="0 0 740 330" role="img"
+aria-label="Previsão da referência, do melhor plano e do mínimo enumerado">
+<title>Previsões de glicose para D9</title>
+<line class="grid-line" x1="76" y1="28.0" x2="714" y2="28.0"/><text class="axis-tick" x="66" y="32.0" text-anchor="end">130</text><line class="grid-line" x1="76" y1="85.5" x2="714" y2="85.5"/><text class="axis-tick" x="66" y="89.5" text-anchor="end">98</text><line class="grid-line" x1="76" y1="143.0" x2="714" y2="143.0"/><text class="axis-tick" x="66" y="147.0" text-anchor="end">65</text><line class="grid-line" x1="76" y1="200.5" x2="714" y2="200.5"/><text class="axis-tick" x="66" y="204.5" text-anchor="end">32</text><line class="grid-line" x1="76" y1="258.0" x2="714" y2="258.0"/><text class="axis-tick" x="66" y="262.0" text-anchor="end">0</text>
+<line class="axis-line" x1="76" y1="28" x2="76" y2="258"/>
+<line class="axis-line" x1="76" y1="258" x2="714" y2="258"/>
+<rect class="bar" x="126.3" y="49.7" width="112.0" height="208.3" fill="#697784"/><text class="bar-value" x="182.3" y="40.7" text-anchor="middle">117,73</text><rect class="bar" x="339.0" y="68.5" width="112.0" height="189.5" fill="#176b9a"/><text class="bar-value" x="395.0" y="59.5" text-anchor="middle">107,10</text><rect class="bar" x="551.7" y="71.9" width="112.0" height="186.1" fill="#16845b"/><text class="bar-value" x="607.7" y="62.9" text-anchor="middle">105,20</text><text class="axis-tick" x="182.3" y="280" text-anchor="middle">Referência</text><text class="axis-tick" x="395.0" y="280" text-anchor="middle">Melhor plano</text><text class="axis-tick" x="607.7" y="280" text-anchor="middle">Mínimo enumerado</text>
+<text class="axis-title" transform="translate(25 143.0) rotate(-90)"
+text-anchor="middle">Glicose prevista (mg/dL)</text>
+</svg><figcaption class="muted">Eixo a partir de 0. Valores menores representam previsões menores do modelo, não efeito clínico.</figcaption></figure>
+    </article>
+  </div>
+</details>
 
-<section><h2>7. Limitações e interpretação</h2>
-<ul><li>A faixa min/max observada no treino é um filtro computacional conservador, não um limite clínico ou nutricional.</li>
-<li>Clipping em ±5 não transforma uma entrada extrapolada em observação representativa do treino.</li>
-<li>O modelo foi treinado com poucos participantes; o teste tem nove indivíduos.</li>
-<li>A demonstração individual não mede eficácia de intervenção. Diferenças previstas não demonstram efeito causal ou clínico.</li>
-<li>Se a entrada histórica estiver incompleta ou não houver plano de treino com suporte, a execução fica bloqueada em vez de emitir plano.</li>
-<li>O baseline é a trajetória de treino mais próxima no histórico e perfil disponíveis; não é a repetição do plano pessoal observado.</li></ul>
-<p>Execução: <code>b28a20c0c90042dbba129b36d84efc55</code>;
-gerada em 2026-11-30T20:02:23.756281+00:00.
-SHA-256 MLP: <code>4e1cdbd77134f9c9565223b79d70ac4109c0ab453653b57a92da2bd9a17611d3</code>.</p>
-<p class="muted">Painel local; nenhum serviço web externo ou biblioteca web é carregado.</p></section>
-</main><script src="/ai_lab/static/dashboard.js"></script></body></html>
+<details class="card section-card" id="coverage" open>
+  <summary><span class="section-number">04</span><span>Cobertura dos participantes de teste · 1/9</span></summary>
+  <div class="card-content">
+    <p class="section-intro">Cada participante é avaliado usando somente D1–D6. Bloqueios permanecem ativos; nenhum plano ou previsão é mostrado quando os valores ficam fora da faixa observada no treino (OOD).</p>
+    <div class="coverage-grid"><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: média da frequência cardíaca no histórico.">
+<summary><span class="coverage-number">6</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: média da frequência cardíaca no histórico</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: média da frequência cardíaca no histórico.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: horário do café da manhã no D7.">
+<summary><span class="coverage-number">10</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: horário do café da manhã no D7</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: horário do café da manhã no D7.</p>
+</details><details class="coverage-tile coverage-tile--supported" title="Há 23 trajetórias observadas do treino compatíveis.">
+<summary><span class="coverage-number">19</span>
+<span class="coverage-status">Suportado</span>
+<span class="coverage-short">Trajetórias de treino compatíveis</span></summary>
+<p>Há 23 trajetórias observadas do treino compatíveis.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: idade, IMC, HDL, triglicerídeos, VLDL, peso.">
+<summary><span class="coverage-number">22</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: idade +5</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: idade, IMC, HDL, triglicerídeos, VLDL, peso.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: relação colesterol/HDL, calorias do café da manhã no histórico, carboidratos do café da manhã no histórico, gordura do café da manhã no histórico, variação da glicose no histórico.">
+<summary><span class="coverage-number">30</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: relação colesterol/HDL +4</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: relação colesterol/HDL, calorias do café da manhã no histórico, carboidratos do café da manhã no histórico, gordura do café da manhã no histórico, variação da glicose no histórico.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="Falta o horário do jantar no histórico necessário para montar a comparação.">
+<summary><span class="coverage-number">32</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Histórico incompleto</span></summary>
+<p>Falta o horário do jantar no histórico necessário para montar a comparação.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: glicose média no D3, variação da glicose no histórico.">
+<summary><span class="coverage-number">39</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: glicose média no D3 +1</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: glicose média no D3, variação da glicose no histórico.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: índice HOMA-IR, insulina.">
+<summary><span class="coverage-number">45</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: índice HOMA-IR +1</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: índice HOMA-IR, insulina.</p>
+</details><details class="coverage-tile coverage-tile--blocked" title="O perfil ou histórico tem valores fora da faixa observada no treino: colesterol, glicose média no D6, variação da glicose no histórico, LDL, colesterol não-HDL.">
+<summary><span class="coverage-number">46</span>
+<span class="coverage-status">Bloqueado</span>
+<span class="coverage-short">Fora da faixa: colesterol +4</span></summary>
+<p>O perfil ou histórico tem valores fora da faixa observada no treino: colesterol, glicose média no D6, variação da glicose no histórico, LDL, colesterol não-HDL.</p>
+</details></div>
+    <details class="full-table">
+      <summary>Ver tabela completa</summary>
+      <div class='table-scroll'><table><thead><tr><th>Participante</th><th>Status</th><th>Referência prevista</th><th>Melhor previsão</th><th>Diferença</th><th>Motivo</th></tr></thead><tbody><tr><th scope='row'>6</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: média da frequência cardíaca no histórico.</td></tr><tr><th scope='row'>10</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: horário do café da manhã no D7.</td></tr><tr><th scope='row'>19</th><td><span class='state-pill state-pill--ok'>Suportado</span></td><td>117,73</td><td>107,10</td><td>-10,63</td><td>Há 23 trajetórias observadas do treino compatíveis.</td></tr><tr><th scope='row'>22</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: idade, IMC, HDL, triglicerídeos, VLDL, peso.</td></tr><tr><th scope='row'>30</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: relação colesterol/HDL, calorias do café da manhã no histórico, carboidratos do café da manhã no histórico, gordura do café da manhã no histórico, variação da glicose no histórico.</td></tr><tr><th scope='row'>32</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>Falta o horário do jantar no histórico necessário para montar a comparação.</td></tr><tr><th scope='row'>39</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: glicose média no D3, variação da glicose no histórico.</td></tr><tr><th scope='row'>45</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: índice HOMA-IR, insulina.</td></tr><tr><th scope='row'>46</th><td><span class='state-pill state-pill--warning'>Bloqueado</span></td><td>—</td><td>—</td><td>—</td><td>O perfil ou histórico tem valores fora da faixa observada no treino: colesterol, glicose média no D6, variação da glicose no histórico, LDL, colesterol não-HDL.</td></tr></tbody></table></div>
+    </details>
+  </div>
+</details>
+
+<details class="card section-card historical-section">
+  <summary><span class="section-number">05</span><span>Execuções históricas invalidadas</span>
+  <span class="invalid-banner">INVALIDADO – não são resultados</span></summary>
+  <div class="card-content">
+    <p>As previsões abaixo vieram de execuções antigas fora da faixa dos dados de treino. Não representam resultados vigentes nem recomendações.</p>
+    <div class='table-scroll'><table><thead><tr><th>Seed</th><th>Referência prevista</th><th>Previsão histórica</th><th>Diferença</th><th>Candidatos fora da faixa</th></tr></thead><tbody><tr><td>7</td><td>105,49</td><td>85,17</td><td>-20,32</td><td>900/900</td></tr><tr><td>17</td><td>105,49</td><td>81,46</td><td>-24,04</td><td>900/900</td></tr><tr><td>42</td><td>105,49</td><td>80,56</td><td>-24,93</td><td>900/900</td></tr><tr><td>73</td><td>105,49</td><td>85,63</td><td>-19,86</td><td>900/900</td></tr><tr><td>101</td><td>105,49</td><td>83,07</td><td>-22,42</td><td>900/900</td></tr></tbody></table></div>
+    <p class="muted">Trajetórias observadas analisadas: 23; com suporte: 23. Experimento descritivo, não recomendação.</p>
+  </div>
+</details>
+
+<details class="card section-card" id="checks">
+  <summary><span class="section-number">06</span><span>Verificações técnicas</span></summary>
+  <div class="card-content">
+    <p class="section-intro">Estado da execução: Validação computacional concluída. Nenhum código de saída ausente é exibido como erro.</p>
+    <ul class='check-list'><li><span>Experimento com trajetórias do treino</span><strong class='state-pill state-pill--ok'>Verificado</strong></li><li><span>Proveniência da base CGMacros</span><strong class='state-pill state-pill--ok'>Verificado</strong></li><li><span>Cobertura dos participantes de teste</span><strong class='state-pill state-pill--ok'>Verificado</strong></li><li><span>Comparação com enumeração completa</span><strong class='state-pill state-pill--ok'>Verificado</strong></li><li><span>Testes automatizados do AI Lab</span><strong class='state-pill state-pill--ok'>Verificado</strong></li><li><span>Teste de sanidade da MLP</span><strong class='state-pill state-pill--ok'>Verificado</strong></li><li><span>Verificação dos dados processados</span><strong class='state-pill state-pill--ok'>Verificado</strong></li></ul>
+    <p>Features da MLP: 148.
+    Teste usado para ajuste: Não.
+    Avisos do verificador de dados: 3.</p>
+    <p>Teste AI Lab: 30 aprovados de 30.</p>
+  </div>
+</details>
+
+<details class="card section-card" id="hashes">
+  <summary><span class="section-number">07</span><span>Hashes e identificação da execução</span></summary>
+  <div class="card-content hash-grid">
+    <p><span>Execução integrada</span><code>b28a20c0c90042dbba129b36d84efc55</code></p>
+    <p><span>Execução da demonstração</span><code>1ef174af4b694e5ba2d1dd856a1aba6b</code></p>
+    <p><span>SHA-256 da MLP</span><code>4e1cdbd77134f9c9565223b79d70ac4109c0ab453653b57a92da2bd9a17611d3</code></p>
+    <p><span>SHA-256 do gráfico de convergência</span><code>de6da793da85ef236e3a9bf2b2ffe6538c5cb840c441a9ad270f49c4690bf1c5</code></p>
+    <p><span>Gerado em</span><code>2026-11-30T20:02:23.756281+00:00</code></p>
+  </div>
+</details>
+
+<details class="card section-card explorer-section" id="explorer">
+  <summary><span class="section-number">08</span><span>Explorar histórico D1–D6 e executar a busca</span></summary>
+  <div class="card-content">
+    <p class="section-intro">A interface envia somente o histórico D1–D6 para a avaliação prospectiva. Nenhum resultado observado de D7–D9 é usado na seleção.</p>
+    <aside id="explorer-offline-notice" class="notice notice--offline" role="status" hidden>
+      <h3>Área disponível com o servidor local</h3>
+      <p>Esta área funciona com o servidor local ligado. Execute:
+      <code>PYTHONPATH=. .venv/bin/python -m ai_lab.web_app</code> e abra
+      <code>http://127.0.0.1:8765/</code>.</p>
+    </aside>
+    <div class="controls">
+      <label>Participante do teste<select id="participant-select"><option>Carregando…</option></select></label>
+      <button id="load-history" type="button" class="button button--secondary">Carregar histórico D1–D6</button>
+    </div>
+    <p id="history-status" class="muted" aria-live="polite">Aguardando servidor local.</p>
+    <div id="participant-support" aria-live="polite"></div>
+    <div class="history-grid">
+      <article><h3>Glicose média</h3><div id="glucose-chart" class="dynamic-chart" role="img" aria-label="Glicose média de D1 a D6"></div></article>
+      <article><h3>Calorias e carboidratos</h3><div id="behavior-chart" class="dynamic-chart" role="img" aria-label="Calorias e carboidratos de D1 a D6"></div></article>
+    </div>
+    <div id="history-table" class="table-scroll"></div>
+    <h3>Parâmetros da busca</h3>
+    <div class="controls controls--parameters">
+      <label>População<input id="population-size" type="number" min="2" max="100" value="30"></label>
+      <label>Gerações<input id="generation-count" type="number" min="1" max="100" value="30"></label>
+      <label>Taxa de cruzamento<input id="crossover-rate" type="number" min="0" max="1" step="0.05" value="0.8"></label>
+      <label>Taxa de mutação<input id="mutation-rate" type="number" min="0" max="1" step="0.05" value="0.1"></label>
+      <label>Semente<input id="run-seed" type="number" value="42"></label>
+    </div>
+    <button id="run-recommendation" type="button" class="button">Executar busca experimental</button>
+    <p id="recommendation-status" role="status" aria-live="polite"></p>
+    <div id="recommendation-result"></div>
+    <div id="fitness-chart" class="dynamic-chart" role="img" aria-label="Histórico de fitness do algoritmo genético" hidden></div>
+  </div>
+</details>
+
+<footer class="page-footer">
+  <p>Painel local, sem serviços externos ou dependências carregadas por CDN.</p>
+  <p>As previsões não demonstram eficácia, efeito causal ou benefício clínico.</p>
+</footer>
+</main>
+<script src="/ai_lab/static/dashboard.js" defer></script>
+</body></html>
