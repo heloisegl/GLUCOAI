@@ -17,6 +17,28 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+HISTORY_COLUMNS = [
+    "day", "n_minutes", "glucose_coverage", "day_complete",
+    "gl_mean", "gl_std", "gl_min", "gl_max", "gl_cv", "tir", "tar", "tbr",
+    "n_meals", "n_snacks", "cal_total", "carbs_total", "protein_total",
+    "fat_total", "fiber_total",
+    "breakfast_calories", "breakfast_carbs", "breakfast_protein",
+    "breakfast_fat", "breakfast_fiber", "breakfast_hour",
+    "lunch_calories", "lunch_carbs", "lunch_protein", "lunch_fat",
+    "lunch_fiber", "lunch_hour",
+    "dinner_calories", "dinner_carbs", "dinner_protein", "dinner_fat",
+    "dinner_fiber", "dinner_hour",
+    "snack_calories", "snack_carbs", "snack_protein", "snack_fat",
+    "snack_fiber", "first_meal_hour", "last_meal_hour",
+    "activity_coverage", "mets_coverage", "hr_mean", "hr_max",
+    "mets_mean", "active_min", "cal_activity_sum",
+]
+PROFILE_COLUMNS = [
+    "age", "gender", "bmi", "weight_lb", "height_in", "ethnicity", "a1c",
+    "fasting_glu", "insulin", "triglycerides", "cholesterol", "hdl",
+    "non_hdl", "ldl", "vldl", "chol_hdl_ratio", "homa_ir",
+]
+
 from genetic_algorithm import GAConfig
 from recommendation import (
     MODEL_PATH,
@@ -59,7 +81,9 @@ def create_handler():
         (ROOT / "ai_lab/demo_report.json").read_text(encoding="utf-8")
     )
     train_ids = {int(value) for value in splits["train"]}
+    valid_ids = {int(value) for value in splits["valid"]}
     test_ids = {int(value) for value in splits["test"]}
+    participant_ids = set(participants["participant_id"].astype(int))
     eligible_ids = set(
         participants.loc[participants["eligible"], "participant_id"].astype(int)
     )
@@ -94,9 +118,11 @@ def create_handler():
             self.end_headers()
             self.wfile.write(content)
 
-        def _participant(self, participant_id: int):
-            if participant_id not in demo_ids:
-                raise ValueError("Participant must be eligible and belong to the held-out test split")
+        def _participant(self, participant_id: int, *, test_only: bool = False):
+            if participant_id not in participant_ids:
+                raise ValueError("Participant is not present in the processed dataset")
+            if test_only and participant_id not in demo_ids:
+                raise ValueError("Recommendations are restricted to eligible participants in the test split")
             history = daily.loc[
                 (daily["participant_id"] == participant_id)
                 & daily["day"].between(1, 6)
@@ -114,9 +140,21 @@ def create_handler():
                 self.path = "/ai_lab/dashboard.html"
                 return super().do_GET()
             if parsed.path == "/api/participants":
+                split_by_id = {
+                    **{participant_id: "train" for participant_id in train_ids},
+                    **{participant_id: "valid" for participant_id in valid_ids},
+                    **{participant_id: "test" for participant_id in test_ids},
+                }
+                participant_rows = participants.sort_values("participant_id")
                 self._json(200, {
-                    "participants": [{"participant_id": value} for value in demo_ids],
-                    "split": "test",
+                    "participants": [
+                        {
+                            "participant_id": int(row.participant_id),
+                            "split": split_by_id.get(int(row.participant_id), "ineligible"),
+                            "eligible": bool(row.eligible),
+                        }
+                        for row in participant_rows.itertuples(index=False)
+                    ],
                     "history_days": [1, 2, 3, 4, 5, 6],
                 })
                 return
@@ -134,20 +172,22 @@ def create_handler():
                 try:
                     query = parse_qs(parsed.query)
                     participant_id = int(query["participant_id"][0])
-                    history, _ = self._participant(participant_id)
-                    columns = [
-                        "day",
-                        "gl_mean",
-                        "cal_total",
-                        "carbs_total",
-                        "fiber_total",
-                        "n_meals",
-                        "n_snacks",
-                    ]
+                    history, profile = self._participant(participant_id)
+                    split = (
+                        "train" if participant_id in train_ids
+                        else "valid" if participant_id in valid_ids
+                        else "test" if participant_id in test_ids
+                        else "ineligible"
+                    )
                     self._json(200, {
                         "participant_id": participant_id,
+                        "split": split,
+                        "eligible": bool(profile["eligible"]),
                         "history_days": [1, 2, 3, 4, 5, 6],
-                        "history": _record_rows(history[columns]),
+                        "history": _record_rows(history[HISTORY_COLUMNS]),
+                        "profile": _record_rows(
+                            profile[PROFILE_COLUMNS].to_frame().T
+                        )[0],
                     })
                 except (KeyError, IndexError, TypeError, ValueError) as error:
                     self._json(400, {"error": str(error)})
@@ -186,7 +226,9 @@ def create_handler():
                 mutation_rate = _finite_number(payload["mutation_rate"], "mutation_rate")
                 if not 0 <= crossover_rate <= 1 or not 0 <= mutation_rate <= 1:
                     raise ValueError("crossover_rate and mutation_rate must be between 0 and 1")
-                history, profile = self._participant(payload["participant_id"])
+                history, profile = self._participant(
+                    payload["participant_id"], test_only=True
+                )
                 config = GAConfig(
                     population_size=payload["population_size"],
                     generations=payload["generations"],

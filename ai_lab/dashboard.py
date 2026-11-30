@@ -364,7 +364,7 @@ def _coverage_grid(coverage: dict) -> str:
         short_reason = _short_reason(participant)
         participant_id = _fmt(participant.get("participant_id"), 0)
         tiles.append(
-            f"""<details class="coverage-tile {tile_class}" title="{_esc(reason)}">
+            f"""<details class="coverage-tile {tile_class}" data-participant="{participant_id}" title="{_esc(reason)}">
 <summary><span class="coverage-number">{participant_id}</span>
 <span class="coverage-status">{status_text}</span>
 <span class="coverage-short">{_esc(short_reason)}</span></summary>
@@ -511,6 +511,7 @@ def render() -> Path:
     split = compatibility.get("split_participant_counts", {})
     test_count = int(coverage.get("participants_in_test_split", 0))
     supported_count = int(coverage.get("supported_participants", 0))
+    historical_participant_id = historical.get("participant_id", "—")
     reference_plan = demo.get("baseline_plan", [])
     selected_plan = demo.get("recommended_plan", [])
     reference_id = demo.get("baseline_source_training_participant_id", "—")
@@ -519,15 +520,6 @@ def render() -> Path:
         "exhaustive_training_template_comparison", {}
     ).get("minimum_predicted_d9_glucose_mg_dl")
     history = demo.get("fitness_history", [])
-    history_chart = _line_chart_svg(history, float(minimum) if minimum is not None else None)
-    bar_values = []
-    if demo.get("baseline_prediction_mg_dl") is not None:
-        bar_values.append(("Referência", float(demo["baseline_prediction_mg_dl"])))
-    if demo.get("recommended_prediction_mg_dl") is not None:
-        bar_values.append(("Melhor plano", float(demo["recommended_prediction_mg_dl"])))
-    if minimum is not None:
-        bar_values.append(("Mínimo enumerado", float(minimum)))
-    prediction_chart = _bar_chart_svg(bar_values)
     plan_table = _plan_table(reference_plan, selected_plan)
     plan_cards = _plan_cards(reference_plan, selected_plan)
     coverage_table = _coverage_table(coverage)
@@ -566,11 +558,9 @@ def render() -> Path:
         f"Diferença prevista menor que o MAE de teste "
         f"({_fmt(test_mae)}); não é efeito clínico nem causal."
     )
-    generation_count = len(history)
     reference_id_html = _esc(reference_id)
     selected_id_html = _esc(selected_id)
     exhaustive = validation.get("exhaustive_training_template_comparison", {})
-    candidate_count = exhaustive.get("candidate_templates_with_valid_prediction", "—")
     pattern = _read_json(ROOT / "ai_lab/pattern_support_report.json")
     feature_count = compatibility.get(
         "expected_feature_count", metrics.get("features")
@@ -585,6 +575,14 @@ def render() -> Path:
         "↑" if change_number is not None and change_number > 0 else "→"
     )
     change_text = _signed(change_number, 2) if change_number is not None else "—"
+    demo_data_json = json.dumps(
+        {
+            "participant_id": demo.get("participant_id"),
+            "fitness_history": history,
+            "minimum_enumerated": minimum,
+        },
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
     warning_count = validation.get("compatibility", {}).get(
         "data_checker_warning_count", "—"
     )
@@ -625,26 +623,51 @@ def render() -> Path:
   <summary><span class="section-number">01</span><span>Resumo</span></summary>
   <div class="card-content">
     <p class="project-question">Dado D1–D6, que comportamento em D7–D9 minimiza a glicose prevista em D9?</p>
-    <p class="demo-participant">Demonstração · participante {_fmt(demo.get('participant_id'), 0)}</p>
-    <div class="kpi-grid">
-      <article class="kpi-card kpi-card--reference">
-        <h3>Referência</h3>
-        <p class="kpi-value">{_fmt(demo.get('baseline_prediction_mg_dl'))}<span>mg/dL</span></p>
-        <p class="kpi-note">Trajetória de treino {reference_id_html}</p>
-      </article>
-      <article class="kpi-card kpi-card--best">
-        <h3>Melhor plano</h3>
-        <p class="kpi-value">{_fmt(demo.get('recommended_prediction_mg_dl'))}<span>mg/dL</span></p>
-        <p class="kpi-note">Trajetória de treino {selected_id_html}</p>
-      </article>
-      <article class="kpi-card kpi-card--delta">
-        <h3>Diferença prevista</h3>
-        <p class="kpi-value"><span class="kpi-arrow" aria-hidden="true">{change_arrow}</span>
-        {change_text}<span>mg/dL</span></p>
-        <p class="kpi-note">Melhor plano − referência</p>
-      </article>
+    <div class="participant-picker">
+      <label for="summary-participant-select">Analisar participante da base CGMacros</label>
+      <select id="summary-participant-select" aria-describedby="summary-participant-help">
+        <option value="{_fmt(demo.get('participant_id'), 0)}">Participante {_fmt(demo.get('participant_id'), 0)}</option>
+      </select>
+      <span id="summary-participant-help" class="muted">A seleção apresenta D1–D6 dos {_fmt(provenance.get('source_participant_csv_count'), 0)} participantes. Planos e previsões ficam restritos ao conjunto de teste ({_fmt(test_count, 0)} participantes elegíveis).</span>
     </div>
-    <p class="caution">{_esc(warning_text)}</p>
+    <p id="summary-participant-status" class="demo-participant" aria-live="polite">
+      Carregando o histórico D1–D6 do participante {_fmt(demo.get('participant_id'), 0)}…
+    </p>
+    <div id="summary-observed" class="summary-observed" aria-live="polite">
+      <article class="summary-stat"><span>Histórico selecionado</span><strong>D1–D6</strong></article>
+    </div>
+    <details class="profile-details">
+      <summary>Ver perfil clínico e demográfico disponível</summary>
+      <div id="participant-profile" class="profile-grid"></div>
+    </details>
+    <div id="summary-forecast" class="summary-forecast"
+      data-test-mae="{test_mae}" aria-live="polite">
+      <div class="kpi-grid">
+        <article class="kpi-card kpi-card--reference">
+          <h3>Referência prevista</h3>
+          <p class="kpi-value">{_fmt(demo.get('baseline_prediction_mg_dl'))}<span>mg/dL</span></p>
+          <p class="kpi-note">Trajetória de treino {reference_id_html}</p>
+        </article>
+        <article class="kpi-card kpi-card--best">
+          <h3>Melhor plano previsto</h3>
+          <p class="kpi-value">{_fmt(demo.get('recommended_prediction_mg_dl'))}<span>mg/dL</span></p>
+          <p class="kpi-note">Trajetória de treino {selected_id_html}</p>
+        </article>
+        <article class="kpi-card kpi-card--delta">
+          <h3>Diferença prevista</h3>
+          <p class="kpi-value"><span class="kpi-arrow" aria-hidden="true">{change_arrow}</span>
+          {change_text}<span>mg/dL</span></p>
+          <p class="kpi-note">Melhor plano − referência</p>
+        </article>
+      </div>
+      <p class="caution">{_esc(warning_text)}</p>
+    </div>
+    <aside id="summary-offline-notice" class="notice notice--offline" role="status" hidden>
+      <h3>Não foi possível carregar os dados deste participante</h3>
+      <p>Esta área funciona com o servidor local ligado. Execute:
+      <code>PYTHONPATH=. .venv/bin/python -m ai_lab.web_app</code> e abra
+      <code>http://127.0.0.1:8765/</code>.</p>
+    </aside>
     <div class="badge-row">
       {provenance_badge}
       <span class="badge badge--neutral">{_badge_icon('split')}Split por participante {_esc(split_text)}</span>
@@ -669,36 +692,70 @@ def render() -> Path:
 </section>
 
 <details class="card section-card" id="plan" open>
-  <summary><span class="section-number">02</span><span>Plano recomendado</span></summary>
+  <summary><span class="section-number">02</span><span>Comportamento observado e plano</span></summary>
   <div class="card-content">
-    <p class="section-intro">Comparação dos totais por dia, em unidades dos dados de origem.</p>
-    <p class="plan-legend">Trajetória observada em participante do treino ({selected_id_html}), não é plano criado livremente.</p>
-    <div class="bar-legend"><span><i class="legend-box legend-box--reference"></i>Referência</span>
-      <span><i class="legend-box legend-box--selected"></i>Plano</span>
-      <span>Δ = plano − referência; verde indica valor menor e âmbar valor maior.</span></div>
-    {plan_cards}
-    <details class="full-table">
-      <summary>Ver tabela completa</summary>
-      {plan_table}
-    </details>
-    <p class="caution">As diferenças e previsões são estimativas do modelo; não são recomendações clínicas.</p>
+    <p class="section-intro">O histórico abaixo acompanha o participante selecionado. Uma comparação para D7–D9 só aparece quando há suporte e uma execução disponível.</p>
+    <div id="observed-day-cards" class="observed-day-grid"></div>
+    <aside id="participant-plan-status" class="notice notice--offline" role="status"></aside>
+    <div id="participant-recommended-plan">
+      <p class="demo-participant">Avaliação registrada para o participante {_fmt(demo.get('participant_id'), 0)}</p>
+      <p class="plan-legend">Trajetória observada em participante do treino ({selected_id_html}), não é plano criado livremente.</p>
+      <div class="bar-legend"><span><i class="legend-box legend-box--reference"></i>Referência</span>
+        <span><i class="legend-box legend-box--selected"></i>Plano selecionado</span>
+        <span>Δ = selecionado − referência.</span></div>
+      {plan_cards}
+      <details class="full-table">
+        <summary>Ver tabela completa</summary>
+        {plan_table}
+      </details>
+      <p class="caution">As diferenças e previsões são estimativas do modelo; não são recomendações clínicas.</p>
+    </div>
   </div>
 </details>
 
 <details class="card section-card" id="charts" open>
   <summary><span class="section-number">03</span><span>Gráficos</span></summary>
-  <div class="card-content chart-grid">
+  <div class="card-content">
+  <p id="charts-participant-title" class="section-intro">Gráficos do participante selecionado · histórico D1–D6.</p>
+  <div class="chart-grid">
     <article class="chart-card">
-      <h3>Convergência do algoritmo genético</h3>
-      <p class="muted">Histórico desta demonstração ({generation_count} gerações); valores do relatório da execução.</p>
-      {history_chart}
+      <h3>Glicose diária</h3>
+      <div id="glucose-chart" class="dynamic-chart" role="img" aria-label="Glicose de D1 a D6"></div>
     </article>
     <article class="chart-card">
+      <h3>Glicose: média e intervalo diário</h3>
+      <div id="glucose-range-chart" class="dynamic-chart" role="img" aria-label="Média, mínima e máxima da glicose"></div>
+    </article>
+    <article class="chart-card">
+      <h3>Energia e carboidratos</h3>
+      <div id="behavior-chart" class="dynamic-chart" role="img" aria-label="Calorias e carboidratos diários"></div>
+    </article>
+    <article class="chart-card">
+      <h3>Macronutrientes e fibra</h3>
+      <div id="macro-chart" class="dynamic-chart" role="img" aria-label="Carboidratos, proteína, gordura e fibra"></div>
+    </article>
+    <article class="chart-card">
+      <h3>Tempo nas faixas de glicose</h3>
+      <div id="glucose-ranges-chart" class="dynamic-chart" role="img" aria-label="Tempo em faixa, acima e abaixo da faixa"></div>
+    </article>
+    <article class="chart-card">
+      <h3>Atividade física</h3>
+      <div id="activity-chart" class="dynamic-chart" role="img" aria-label="Atividade física e gasto energético diário"></div>
+    </article>
+    <article class="chart-card">
+      <h3>Frequência cardíaca e intensidade</h3>
+      <div id="physiology-chart" class="dynamic-chart" role="img" aria-label="Frequência cardíaca e METs"></div>
+    </article>
+    <article class="chart-card" id="prediction-chart-card" hidden>
       <h3>Previsões para D9</h3>
-      <p class="muted">Referência, melhor plano e mínimo da enumeração ({_fmt(minimum)} mg/dL; {candidate_count} trajetórias).</p>
-      {prediction_chart}
+      <div id="prediction-chart" class="dynamic-chart" role="img" aria-label="Previsões para glicose no D9"></div>
+    </article>
+    <article class="chart-card" id="fitness-chart-card" hidden>
+      <h3>Convergência da busca genética</h3>
+      <div id="fitness-chart" class="dynamic-chart" role="img" aria-label="Histórico de fitness da busca genética"></div>
     </article>
   </div>
+  <p id="charts-note" class="muted">Os gráficos descrevem dados observados D1–D6. Previsões e convergência só são exibidas quando há execução para o participante selecionado.</p>
 </details>
 
 <details class="card section-card" id="coverage" open>
@@ -714,12 +771,20 @@ def render() -> Path:
 </details>
 
 <details class="card section-card historical-section">
-  <summary><span class="section-number">05</span><span>Execuções históricas invalidadas</span>
-  <span class="invalid-banner">INVALIDADO – não são resultados</span></summary>
+  <summary><span class="section-number">05</span><span>Execuções anteriores e histórico da sessão</span></summary>
   <div class="card-content">
-    <p>As previsões abaixo vieram de execuções antigas fora da faixa dos dados de treino. Não representam resultados vigentes nem recomendações.</p>
-    {_historical_table(historical)}
-    <p class="muted">Trajetórias observadas analisadas: {_fmt(pattern.get('training_template_count', '—'), 0)}; com suporte: {_fmt(pattern.get('support_valid_training_templates', '—'), 0)}. Experimento descritivo, não recomendação.</p>
+    <div id="session-runs">
+      <h3>Execuções desta sessão · participante <span id="session-runs-participant">—</span></h3>
+      <p class="muted">Comparações feitas nesta aba do navegador. São registros experimentais; não são evidência clínica ou causal.</p>
+      <div id="session-run-history"></div>
+    </div>
+    <div id="historical-demo-content" class="invalidated-archive" data-participant-historical="{_fmt(historical_participant_id, 0)}">
+      <span class="invalid-banner">INVALIDADO – não são resultados</span>
+      <p>Estas execuções antigas são do participante {_fmt(historical_participant_id, 0)} e estão invalidadas por extrapolação fora do suporte dos dados de treino. Não são resultados vigentes nem recomendações.</p>
+      {_historical_table(historical)}
+      <p class="muted">Trajetórias observadas analisadas: {_fmt(pattern.get('training_template_count', '—'), 0)}; com suporte: {_fmt(pattern.get('support_valid_training_templates', '—'), 0)}. Experimento descritivo, não recomendação.</p>
+    </div>
+    <p id="historical-participant-note" class="muted" hidden></p>
   </div>
 </details>
 
@@ -757,16 +822,14 @@ def render() -> Path:
       <code>http://127.0.0.1:8765/</code>.</p>
     </aside>
     <div class="controls">
-      <label>Participante do teste<select id="participant-select"><option>Carregando…</option></select></label>
+      <label>Participante selecionado<select id="participant-select"><option>Carregando…</option></select></label>
       <button id="load-history" type="button" class="button button--secondary">Carregar histórico D1–D6</button>
     </div>
     <p id="history-status" class="muted" aria-live="polite">Aguardando servidor local.</p>
     <div id="participant-support" aria-live="polite"></div>
-    <div class="history-grid">
-      <article><h3>Glicose média</h3><div id="glucose-chart" class="dynamic-chart" role="img" aria-label="Glicose média de D1 a D6"></div></article>
-      <article><h3>Calorias e carboidratos</h3><div id="behavior-chart" class="dynamic-chart" role="img" aria-label="Calorias e carboidratos de D1 a D6"></div></article>
-    </div>
-    <div id="history-table" class="table-scroll"></div>
+    <details class="full-table"><summary>Ver todos os campos diários D1–D6</summary>
+      <div id="history-table" class="table-scroll"></div>
+    </details>
     <h3>Parâmetros da busca</h3>
     <div class="controls controls--parameters">
       <label>População<input id="population-size" type="number" min="2" max="100" value="{_esc(algorithm.get('population_size', ''))}"></label>
@@ -778,7 +841,6 @@ def render() -> Path:
     <button id="run-recommendation" type="button" class="button">Executar busca experimental</button>
     <p id="recommendation-status" role="status" aria-live="polite"></p>
     <div id="recommendation-result"></div>
-    <div id="fitness-chart" class="dynamic-chart" role="img" aria-label="Histórico de fitness do algoritmo genético" hidden></div>
   </div>
 </details>
 
@@ -787,6 +849,7 @@ def render() -> Path:
   <p>As previsões não demonstram eficácia, efeito causal ou benefício clínico.</p>
 </footer>
 </main>
+<script id="dashboard-demo-data" type="application/json">{demo_data_json}</script>
 <script src="/ai_lab/static/dashboard.js" defer></script>
 </body></html>"""
 
